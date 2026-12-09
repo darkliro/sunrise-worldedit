@@ -892,7 +892,95 @@ impl Default for PasteOptions {
     }
 }
 
-/// Per-player edit selection, clipboard and history keyed by a stable player id.
+/// Where relative commands anchor when no explicit position is given.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PlacementMode {
+    #[default]
+    Player,
+    Pos1,
+}
+
+/// Block-application ordering used during large edits.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ReorderMode {
+    #[default]
+    MultiStage,
+    Fast,
+    None,
+}
+
+/// Active super-pickaxe mode.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SuperPickaxeMode {
+    #[default]
+    Single,
+    Area { range: u32 },
+    Recursive { range: u32 },
+}
+
+/// Per-player super-pickaxe toggle and mode.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SuperPickaxeState {
+    pub enabled: bool,
+    pub mode: SuperPickaxeMode,
+}
+
+/// A tool bound to an item id via `/tool`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ToolBinding {
+    pub kind: String,
+    pub args: Vec<String>,
+}
+
+/// Entity-category flags for `/butcher`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ButcherFlags {
+    pub all: bool,
+    pub animals: bool,
+    pub ambient: bool,
+    pub friendly: bool,
+    pub golems: bool,
+    pub npcs: bool,
+    pub pets: bool,
+    pub water: bool,
+    pub lightning: bool,
+}
+
+/// Per-player session preferences and tool state.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlayerSession {
+    pub gmask: Option<BlockMask>,
+    pub fast_mode: bool,
+    pub placement_mode: PlacementMode,
+    pub reorder_mode: ReorderMode,
+    pub timeout_ms: Option<u64>,
+    pub superpickaxe: SuperPickaxeState,
+    pub selected_snapshot: Option<String>,
+    pub tool_bindings: HashMap<String, ToolBinding>,
+    pub tracemask: Option<BlockMask>,
+    pub edit_wand_enabled: bool,
+    pub draw_selection: bool,
+}
+
+impl Default for PlayerSession {
+    fn default() -> Self {
+        Self {
+            gmask: None,
+            fast_mode: false,
+            placement_mode: PlacementMode::Player,
+            reorder_mode: ReorderMode::MultiStage,
+            timeout_ms: None,
+            superpickaxe: SuperPickaxeState::default(),
+            selected_snapshot: None,
+            tool_bindings: HashMap::new(),
+            tracemask: None,
+            edit_wand_enabled: true,
+            draw_selection: true,
+        }
+    }
+}
+
+/// Per-player edit selection, clipboard, history and session state keyed by a stable player id.
 #[derive(Default)]
 pub struct SessionStore {
     pub selections: HashMap<String, CuboidSelection>,
@@ -900,6 +988,7 @@ pub struct SessionStore {
     pub shapes: HashMap<String, SelectionShape>,
     pub clipboards: HashMap<String, Clipboard>,
     pub histories: HashMap<String, EditHistory>,
+    pub players: HashMap<String, PlayerSession>,
 }
 
 impl SessionStore {
@@ -929,11 +1018,20 @@ impl SessionStore {
         self.histories.entry(player.to_owned()).or_default()
     }
 
+    pub fn player(&self, player: &str) -> Option<&PlayerSession> {
+        self.players.get(player)
+    }
+
+    pub fn player_mut(&mut self, player: &str) -> &mut PlayerSession {
+        self.players.entry(player.to_owned()).or_default()
+    }
+
     pub fn remove_player(&mut self, player: &str) {
         self.selections.remove(player);
         self.shapes.remove(player);
         self.clipboards.remove(player);
         self.histories.remove(player);
+        self.players.remove(player);
     }
 }
 

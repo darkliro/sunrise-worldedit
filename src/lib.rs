@@ -51,11 +51,12 @@ pub use studio::{
     platform_blocks,
 };
 pub use types::{
-    BiomeClipboard, BiomeId, BlockChange, BlockMask, BlockPattern, BuiltinMaskContext, Clipboard,
-    CuboidSelection, EditHistory, EntityId, EntitySnapshot, FlipAxis, HistoryDirection,
-    HistoryEntry, MaskContext, MaskExpr, MaskTerm, ModularBlock, Nbt, ParsedState, PasteOptions,
-    PlayerPose, Rotation, Rotation3, SelectionShape, SessionStore, StateTransform, StoredBlock,
-    WeightedState, WorldId,
+    BiomeClipboard, BiomeId, BlockChange, BlockMask, BlockPattern, BuiltinMaskContext,
+    ButcherFlags, Clipboard, CuboidSelection, EditHistory, EntityId, EntitySnapshot, FlipAxis,
+    HistoryDirection, HistoryEntry, MaskContext, MaskExpr, MaskTerm, ModularBlock, Nbt,
+    ParsedState, PasteOptions, PlacementMode, PlayerPose, PlayerSession, ReorderMode, Rotation,
+    Rotation3, SelectionShape, SessionStore, StateTransform, StoredBlock, SuperPickaxeMode,
+    SuperPickaxeState, ToolBinding, WeightedState, WorldId,
 };
 pub use visuals::{SelectionVisualizer, edge_points};
 pub use wand::{ClickButton, WandAction, WandState};

@@ -5,9 +5,10 @@ use std::collections::HashMap;
 use glam::{IVec3, Vec3};
 
 use crate::error::{Result, WorldEditError};
+use crate::model::snapshot::SnapshotStore;
 use crate::types::{
-    BiomeId, BlockChange, CuboidSelection, EntityId, EntitySnapshot, MaskContext, Nbt, PlayerPose,
-    StoredBlock, WorldId,
+    BiomeId, BlockChange, BlockMask, ButcherFlags, CuboidSelection, EntityId, EntitySnapshot,
+    MaskContext, Nbt, PlayerPose, StoredBlock, WorldId,
 };
 
 /// What the host world can do beyond plain block reads/writes.
@@ -256,6 +257,52 @@ pub trait WorldEditWorld: MaskContext {
         Err(WorldEditError::CapabilityUnavailable(
             "player teleport".to_owned(),
         ))
+    }
+
+    /// Raycast along a player's look vector to the first matching block.
+    fn raycast_target(
+        &self,
+        _player: &str,
+        _max_distance: f32,
+        _mask: Option<&BlockMask>,
+    ) -> Result<Option<IVec3>> {
+        Err(WorldEditError::CapabilityUnavailable(
+            "raycast target".to_owned(),
+        ))
+    }
+
+    /// Remove hostile or flagged entities near `origin` within `radius`.
+    fn butcher_entities(
+        &mut self,
+        _origin: Vec3,
+        _radius: Option<f32>,
+        _flags: &ButcherFlags,
+    ) -> Result<usize> {
+        Err(WorldEditError::CapabilityUnavailable(
+            "butcher entities".to_owned(),
+        ))
+    }
+
+    /// Remove entities matching `entity_type` near `origin` within `radius`.
+    fn remove_entities(
+        &mut self,
+        _origin: Vec3,
+        _radius: Option<f32>,
+        _entity_type: &str,
+    ) -> Result<usize> {
+        Err(WorldEditError::CapabilityUnavailable(
+            "remove entities".to_owned(),
+        ))
+    }
+
+    /// Persistent snapshot store backing `/snapshot` and `/restore`, if configured.
+    fn snapshot_store(&self) -> Option<&SnapshotStore> {
+        None
+    }
+
+    /// Mutable access to the persistent snapshot store, if configured.
+    fn snapshot_store_mut(&mut self) -> Option<&mut SnapshotStore> {
+        None
     }
 
     /// The host's claim/protection check, if any.
