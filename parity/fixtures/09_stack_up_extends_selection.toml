@@ -1,0 +1,57 @@
+name = "stack_up_extends_selection"
+description = "//stack 2 up copies a 2x1x2 slab twice and grows the selection to the union."
+world = "test:world"
+player_position = [0, 64, 0]
+air_min = [0, 64, 0]
+air_max = [1, 66, 1]
+
+[[blocks]]
+pos = [0, 64, 0]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [1, 64, 0]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [0, 64, 1]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [1, 64, 1]
+state = "minecraft:stone"
+
+[[steps]]
+run = "//pos1 0,64,0"
+
+[[steps]]
+run = "//pos2 1,64,1"
+
+[[steps]]
+run = "//stack 2 up"
+messages = ["8 blocks changed"]
+blocks_changed = 8
+
+[expect.selection]
+min = [0, 64, 0]
+max = [1, 66, 1]
+volume = 12
+
+[expect.history]
+undo = 1
+
+[[expect.blocks]]
+pos = [0, 65, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [1, 65, 1]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [0, 66, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [1, 66, 1]
+state = "minecraft:stone"

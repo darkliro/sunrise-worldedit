@@ -1,0 +1,41 @@
+name = "replace_or_mask"
+description = "An OR mask updates both alternatives and leaves unmatched states alone."
+world = "test:world"
+player_position = [0, 64, 0]
+air_min = [0, 64, 0]
+air_max = [2, 64, 0]
+
+[[blocks]]
+pos = [0, 64, 0]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [1, 64, 0]
+state = "minecraft:dirt"
+
+[[blocks]]
+pos = [2, 64, 0]
+state = "minecraft:gold_block"
+
+[[steps]]
+run = "//pos1 0,64,0"
+
+[[steps]]
+run = "//pos2 2,64,0"
+
+[[steps]]
+run = "//replace stone|dirt minecraft:oak_planks"
+messages = ["2 blocks changed"]
+blocks_changed = 2
+
+[[expect.blocks]]
+pos = [0, 64, 0]
+state = "minecraft:oak_planks"
+
+[[expect.blocks]]
+pos = [1, 64, 0]
+state = "minecraft:oak_planks"
+
+[[expect.blocks]]
+pos = [2, 64, 0]
+state = "minecraft:gold_block"

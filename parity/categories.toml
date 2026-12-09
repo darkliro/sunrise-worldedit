@@ -1,0 +1,139 @@
+# WorldEdit 7.4 parity ledger categories and controlled vocabularies.
+#
+# Mirrors the 14 categories of EngineHub/WorldEditDocs `source/commands.rst`
+# (188 topics). `docs_topics` is the expected row count per category; the
+# checker fails if the ledger or this table drifts from it.
+#
+# Checked by: tools/worldedit/parity_check.py
+
+schema_version = 1
+expected_topics = 188
+
+# Registry commands that are Sunrise extras with no WorldEdit docs topic.
+# They still need an implementation but deliberately have no ledger row.
+[registry]
+sunrise_extras = ["/module", "/import"]
+
+# Controlled vocabulary for a row's `semantics` array. A row lists the
+# parity dimensions that must be true before it can be marked `done`.
+[vocabulary]
+handler = "command handler exists and dispatches"
+aliases = "documented aliases resolve to the same handler"
+usage-text = "usage and help text match the documented forms"
+permission = "a permission node is declared and enforced"
+completion = "tab completion covers the documented arguments"
+flags = "documented flags and argument forms are parsed"
+selection = "reads or updates the player selection"
+pattern = "parses and applies a block pattern"
+mask = "parses and applies a block mask"
+clipboard = "uses the clipboard model"
+history = "reads or writes undo/redo history"
+undo-redo = "replays recorded history in both directions"
+block-states = "preserves and transforms block states"
+nbt = "preserves block-entity or entity NBT"
+entities = "reads, writes or moves entities"
+biomes = "reads or writes biomes"
+chunks = "reads, loads or writes whole chunks"
+world-write = "changes blocks in the world"
+worldgen = "uses world generation or feature placement"
+expression = "evaluates a bounded expression language"
+scripting = "runs a sandboxed script"
+navigation = "moves the player through the world"
+teleport = "teleports the player"
+player-pose = "reads or writes the player pose"
+persistence = "reads or writes files on disk"
+limits = "enforces volume, range or time limits"
+pagination = "supports paged output"
+sorting = "supports documented output ordering"
+time = "uses or reports time"
+messaging = "reports success, errors and permissions to the player"
+destructive = "can remove blocks or entities"
+platform-adapter = "needs a platform capability or adapter hook"
+capability-error = "returns a typed error when a capability is absent"
+tool-binding = "binds behaviour to a held tool"
+brush-binding = "binds behaviour to a brush"
+super-pickaxe = "changes super-pickaxe mode or behaviour"
+
+[[category]]
+slug = "general"
+title = "General"
+docs_topics = 24
+work_packages = ["2.15"]
+
+[[category]]
+slug = "navigation"
+title = "Navigation"
+docs_topics = 7
+work_packages = ["2.13"]
+
+[[category]]
+slug = "selection"
+title = "Selection"
+docs_topics = 19
+work_packages = ["2.1"]
+
+[[category]]
+slug = "region"
+title = "Region"
+docs_topics = 19
+work_packages = ["2.2", "2.3"]
+
+[[category]]
+slug = "generation"
+title = "Generation"
+docs_topics = 13
+work_packages = ["2.6"]
+
+[[category]]
+slug = "schematic"
+title = "Schematic and Clipboard"
+docs_topics = 14
+work_packages = ["2.4", "2.5"]
+
+[[category]]
+slug = "tools"
+title = "Tools"
+docs_topics = 30
+work_packages = ["2.9"]
+
+[[category]]
+slug = "super-pickaxe"
+title = "Super Pickaxe"
+docs_topics = 4
+work_packages = ["2.9"]
+
+[[category]]
+slug = "brushes"
+title = "Brushes"
+docs_topics = 25
+work_packages = ["2.7", "2.8"]
+
+[[category]]
+slug = "biome"
+title = "Biome"
+docs_topics = 4
+work_packages = ["2.10"]
+
+[[category]]
+slug = "chunk"
+title = "Chunk"
+docs_topics = 3
+work_packages = ["2.12"]
+
+[[category]]
+slug = "snapshot"
+title = "Snapshot"
+docs_topics = 7
+work_packages = ["2.16"]
+
+[[category]]
+slug = "scripting"
+title = "Scripting"
+docs_topics = 2
+work_packages = ["2.17"]
+
+[[category]]
+slug = "utility"
+title = "Utility"
+docs_topics = 17
+work_packages = ["2.14"]

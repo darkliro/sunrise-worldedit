@@ -1,0 +1,47 @@
+name = "selection_cylinder_filters_corners"
+description = "A cylinder selection keeps its full height and excludes the four corner columns of each layer."
+world = "test:world"
+player_position = [0, 64, 0]
+air_min = [0, 64, 0]
+air_max = [4, 66, 4]
+
+[[steps]]
+run = "//sel cylinder"
+messages = ["Selection type: cylinder"]
+
+[[steps]]
+run = "//pos1 0,64,0"
+
+[[steps]]
+run = "//pos2 4,66,4"
+
+[[steps]]
+run = "//size"
+messages = ["Selection size: 5x3x5 (63 blocks)"]
+
+[[steps]]
+run = "//set minecraft:stone"
+messages = ["63 blocks changed"]
+blocks_changed = 63
+
+[expect.selection]
+min = [0, 64, 0]
+max = [4, 66, 4]
+shape = "cylinder"
+volume = 63
+
+[[expect.blocks]]
+pos = [0, 64, 0]
+state = "minecraft:air"
+
+[[expect.blocks]]
+pos = [4, 66, 4]
+state = "minecraft:air"
+
+[[expect.blocks]]
+pos = [0, 64, 1]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [2, 65, 2]
+state = "minecraft:stone"

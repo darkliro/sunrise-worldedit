@@ -1,0 +1,38 @@
+name = "paste_source_mask"
+description = "//paste -m only places clipboard cells whose source state matches the mask."
+world = "test:world"
+player_position = [5, 64, 5]
+air_min = [10, 64, 10]
+air_max = [26, 64, 25]
+
+[[blocks]]
+pos = [10, 64, 10]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [11, 64, 10]
+state = "minecraft:dirt"
+
+[[steps]]
+run = "//pos1 10,64,10"
+
+[[steps]]
+run = "//pos2 11,64,10"
+
+[[steps]]
+run = "//copy"
+messages = ["Copied 2 blocks"]
+
+[[steps]]
+position = [20, 64, 20]
+run = "//paste -m stone"
+messages = ["1 blocks changed"]
+blocks_changed = 1
+
+[[expect.blocks]]
+pos = [25, 64, 25]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [26, 64, 25]
+state = "minecraft:air"

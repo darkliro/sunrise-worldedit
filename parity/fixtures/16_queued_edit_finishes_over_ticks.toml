@@ -1,0 +1,38 @@
+name = "queued_edit_finishes_over_ticks"
+description = "An edit larger than the 8192-block tick budget is queued and completed by tick_world."
+world = "test:world"
+player_position = [0, 64, 0]
+air_min = [0, 64, 0]
+air_max = [32, 71, 31]
+
+[[steps]]
+run = "//pos1 0,64,0"
+
+[[steps]]
+run = "//pos2 32,71,31"
+
+[[steps]]
+run = "//set minecraft:stone"
+messages = ["Queued 8448 blocks"]
+
+[[steps]]
+tick = 2
+
+[expect]
+pending = 0
+
+[expect.selection]
+min = [0, 64, 0]
+max = [32, 71, 31]
+volume = 8448
+
+[expect.history]
+undo = 1
+
+[[expect.blocks]]
+pos = [0, 64, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [32, 71, 31]
+state = "minecraft:stone"

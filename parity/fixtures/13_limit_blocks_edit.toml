@@ -1,0 +1,33 @@
+name = "limit_blocks_edit"
+description = "//limit rejects a selection larger than the limit before any block changes."
+world = "test:world"
+player_position = [0, 64, 0]
+air_min = [0, 64, 0]
+air_max = [2, 66, 2]
+
+[[steps]]
+run = "//pos1 0,64,0"
+
+[[steps]]
+run = "//pos2 2,66,2"
+
+[[steps]]
+run = "//limit 4"
+messages = ["Volume limit set to 4 blocks"]
+
+[[steps]]
+run = "//set minecraft:stone"
+error = "selection volume 27 exceeds the limit 4"
+
+[expect.selection]
+min = [0, 64, 0]
+max = [2, 66, 2]
+volume = 27
+
+[expect.history]
+undo = 0
+redo = 0
+
+[[expect.blocks]]
+pos = [1, 65, 1]
+state = "minecraft:air"

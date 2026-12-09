@@ -1,0 +1,40 @@
+name = "fast_mode_runs_large_edit_immediately"
+description = "//fast makes an edit larger than the per-tick budget run synchronously instead of queueing."
+world = "test:world"
+player_position = [0, 64, 0]
+air_min = [0, 64, 0]
+air_max = [32, 71, 31]
+
+[[steps]]
+run = "//pos1 0,64,0"
+
+[[steps]]
+run = "//pos2 32,71,31"
+
+[[steps]]
+run = "//fast"
+messages = ["Fast mode enabled"]
+
+[[steps]]
+run = "//set minecraft:stone"
+messages = ["8448 blocks changed"]
+blocks_changed = 8448
+
+[expect]
+pending = 0
+
+[expect.selection]
+min = [0, 64, 0]
+max = [32, 71, 31]
+volume = 8448
+
+[expect.history]
+undo = 1
+
+[[expect.blocks]]
+pos = [0, 64, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [32, 71, 31]
+state = "minecraft:stone"

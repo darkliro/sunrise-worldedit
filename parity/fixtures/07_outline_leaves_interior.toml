@@ -1,0 +1,37 @@
+name = "outline_leaves_interior"
+description = "//outline fills the full six-sided shell of a 3x3x3 selection."
+world = "test:world"
+player_position = [0, 64, 0]
+air_min = [0, 64, 0]
+air_max = [2, 66, 2]
+
+[[steps]]
+run = "//pos1 0,64,0"
+
+[[steps]]
+run = "//pos2 2,66,2"
+
+[[steps]]
+run = "//outline minecraft:stone"
+messages = ["26 blocks changed"]
+blocks_changed = 26
+
+[[expect.blocks]]
+pos = [0, 64, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [1, 64, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [0, 65, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [1, 65, 1]
+state = "minecraft:air"
+
+[[expect.blocks]]
+pos = [2, 66, 2]
+state = "minecraft:stone"

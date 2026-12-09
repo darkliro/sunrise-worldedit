@@ -1,0 +1,73 @@
+name = "overlay_places_on_surface"
+description = "//overlay places the pattern one block above each column's top solid block, never above the selection."
+world = "test:world"
+player_position = [0, 64, 0]
+air_min = [0, 64, 0]
+air_max = [2, 66, 2]
+
+[[blocks]]
+pos = [0, 64, 0]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [1, 64, 0]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [2, 64, 0]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [0, 64, 1]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [1, 64, 1]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [2, 64, 1]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [0, 64, 2]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [1, 64, 2]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [2, 64, 2]
+state = "minecraft:stone"
+
+[[steps]]
+run = "//pos1 0,64,0"
+
+[[steps]]
+run = "//pos2 2,66,2"
+
+[[steps]]
+run = "//overlay minecraft:gold_block"
+messages = ["9 blocks changed"]
+blocks_changed = 9
+
+[[expect.blocks]]
+pos = [0, 65, 0]
+state = "minecraft:gold_block"
+
+[[expect.blocks]]
+pos = [2, 65, 2]
+state = "minecraft:gold_block"
+
+[[expect.blocks]]
+pos = [1, 65, 1]
+state = "minecraft:gold_block"
+
+[[expect.blocks]]
+pos = [1, 66, 1]
+state = "minecraft:air"
+
+[[expect.blocks]]
+pos = [0, 64, 0]
+state = "minecraft:stone"

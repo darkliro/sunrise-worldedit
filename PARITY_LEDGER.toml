@@ -1,0 +1,2266 @@
+# WorldEdit 7.4 command parity ledger.
+#
+# One [[command]] row per documented command topic in
+# EngineHub/WorldEditDocs `source/commands.rst` (188 topics, 14 categories).
+# Schema and usage: crates/sunrise-worldedit/parity/README.md
+# Checked by: tools/worldedit/parity_check.py
+#
+# status: "done" | "partial" | "todo" | "platform"
+# coverage score: done = 1, partial = 0.5, todo = 0, platform = 0
+# weight: relative importance to the builder workflow (default 1)
+
+[[command]]
+id = "general.clearhistory"
+category = "general"
+worldedit = "/clearhistory"
+aliases = ["//clearhistory"]
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "history"]
+tests = []
+notes = "Clears the session history; no dedicated automated test yet."
+flags = []
+
+[[command]]
+id = "general.drawsel"
+category = "general"
+worldedit = "//drawsel"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags"]
+tests = []
+notes = "Not implemented."
+flags = ["[drawSelection]"]
+
+[[command]]
+id = "general.fast"
+category = "general"
+worldedit = "//fast"
+aliases = []
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags"]
+tests = ["tests/new_commands.rs::fast_toggles_and_does_not_record_a_history_step"]
+notes = "Toggle works, but edits still record history and the documented `//perf` replacement surface is absent."
+flags = ["[fastMode]"]
+
+[[command]]
+id = "general.gmask"
+category = "general"
+worldedit = "/gmask"
+aliases = ["//gmask"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags"]
+tests = []
+notes = "Not implemented."
+flags = ["[mask]"]
+
+[[command]]
+id = "general.limit"
+category = "general"
+worldedit = "//limit"
+aliases = []
+status = "done"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags"]
+tests = ["tests/new_commands.rs::limit_rejects_a_large_selection_and_zero_disables_it"]
+notes = "Volume limit for the current player; zero disables it."
+flags = ["[limit]"]
+
+[[command]]
+id = "general.perf"
+category = "general"
+worldedit = "//perf"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags"]
+tests = []
+notes = "Not implemented."
+flags = ["[sideEffect]", "[newState]", "[-h]"]
+
+[[command]]
+id = "general.placement"
+category = "general"
+worldedit = "/placement"
+aliases = ["//placement"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags"]
+tests = []
+notes = "Not implemented."
+flags = ["<placementType>", "[multiplier]", "[offset]"]
+
+[[command]]
+id = "general.redo"
+category = "general"
+worldedit = "/redo"
+aliases = ["//redo"]
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "history"]
+tests = ["tests/commands.rs::undo_and_redo_commands_restore_the_world", "tests/editor.rs::multi_step_history_undoes_and_redoes_in_order"]
+notes = "Times argument works; the documented `[player]` cross-player form is not implemented."
+flags = ["[times]", "[player]"]
+
+[[command]]
+id = "general.registry"
+category = "general"
+worldedit = "//registry"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags"]
+tests = []
+notes = "Not implemented."
+flags = ["<registry>", "[-p <page>]", "[queryBits...]"]
+
+[[command]]
+id = "general.reorder"
+category = "general"
+worldedit = "//reorder"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags"]
+tests = []
+notes = "Not implemented."
+flags = ["[reorderMode]"]
+
+[[command]]
+id = "general.searchitem"
+category = "general"
+worldedit = "/searchitem"
+aliases = ["//searchitem", "//l", "//search"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags"]
+tests = []
+notes = "Not implemented."
+flags = ["[-b]", "[-i]", "[-p <page>]", "<query...>"]
+
+[[command]]
+id = "general.timeout"
+category = "general"
+worldedit = "//timeout"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags"]
+tests = []
+notes = "Not implemented."
+flags = ["[limit]"]
+
+[[command]]
+id = "general.toggleplace"
+category = "general"
+worldedit = "/toggleplace"
+aliases = ["//toggleplace"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "general.undo"
+category = "general"
+worldedit = "/undo"
+aliases = ["//undo"]
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "history"]
+tests = ["tests/commands.rs::undo_and_redo_commands_restore_the_world", "tests/editor.rs::multi_step_history_undoes_and_redoes_in_order"]
+notes = "Times argument works; the documented `[player]` cross-player form is not implemented."
+flags = ["[times]", "[player]"]
+
+[[command]]
+id = "general.watchdog"
+category = "general"
+worldedit = "//watchdog"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags"]
+tests = []
+notes = "Not implemented."
+flags = ["[hookMode]"]
+
+[[command]]
+id = "general.world"
+category = "general"
+worldedit = "//world"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags"]
+tests = []
+notes = "Not implemented."
+flags = ["[world]"]
+
+[[command]]
+id = "general.worldedit"
+category = "general"
+worldedit = "/worldedit"
+aliases = ["/we"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "general.worldedit.cui"
+category = "general"
+worldedit = "/worldedit cui"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "general.worldedit.help"
+category = "general"
+worldedit = "/worldedit help"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags"]
+tests = []
+notes = "Not implemented."
+flags = ["[-s]", "[-p <page>]", "[command...]"]
+
+[[command]]
+id = "general.worldedit.reload"
+category = "general"
+worldedit = "/worldedit reload"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "general.worldedit.report"
+category = "general"
+worldedit = "/worldedit report"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags"]
+tests = []
+notes = "Not implemented."
+flags = ["[-p]"]
+
+[[command]]
+id = "general.worldedit.trace"
+category = "general"
+worldedit = "/worldedit trace"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags"]
+tests = []
+notes = "Not implemented."
+flags = ["[hookMode]"]
+
+[[command]]
+id = "general.worldedit.tz"
+category = "general"
+worldedit = "/worldedit tz"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags"]
+tests = []
+notes = "Not implemented."
+flags = ["<timezone>"]
+
+[[command]]
+id = "general.worldedit.version"
+category = "general"
+worldedit = "/worldedit version"
+aliases = ["/worldedit ver"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "navigation.ascend"
+category = "navigation"
+worldedit = "/ascend"
+aliases = ["/asc"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "navigation", "teleport", "player-pose"]
+tests = []
+notes = "Not implemented."
+flags = ["[levels]"]
+
+[[command]]
+id = "navigation.ceil"
+category = "navigation"
+worldedit = "/ceil"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "navigation", "teleport", "player-pose"]
+tests = []
+notes = "Not implemented."
+flags = ["[clearance]", "[-f]", "[-g]"]
+
+[[command]]
+id = "navigation.descend"
+category = "navigation"
+worldedit = "/descend"
+aliases = ["/desc"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "navigation", "teleport", "player-pose"]
+tests = []
+notes = "Not implemented."
+flags = ["[levels]"]
+
+[[command]]
+id = "navigation.jumpto"
+category = "navigation"
+worldedit = "/jumpto"
+aliases = ["/j"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "navigation", "teleport", "player-pose"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "navigation.thru"
+category = "navigation"
+worldedit = "/thru"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "navigation", "teleport", "player-pose"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "navigation.unstuck"
+category = "navigation"
+worldedit = "/unstuck"
+aliases = ["/!"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "navigation", "teleport", "player-pose"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "navigation.up"
+category = "navigation"
+worldedit = "/up"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "navigation", "teleport", "player-pose"]
+tests = []
+notes = "Not implemented."
+flags = ["<distance>", "[-f]", "[-g]"]
+
+[[command]]
+id = "selection.chunk"
+category = "selection"
+worldedit = "//chunk"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["[coordinates]", "[-s]", "[-c]"]
+
+[[command]]
+id = "selection.contract"
+category = "selection"
+worldedit = "//contract"
+aliases = []
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection"]
+tests = []
+notes = "`<amount> [direction]` works; the documented `[reverseAmount]` form is not parsed."
+flags = ["<amount>", "[reverseAmount]", "[direction]"]
+
+[[command]]
+id = "selection.count"
+category = "selection"
+worldedit = "//count"
+aliases = []
+status = "done"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "mask"]
+tests = ["tests/new_commands.rs::size_count_and_distribution_report_the_selection"]
+notes = "Mask argument and per-state reporting."
+flags = ["<mask>"]
+
+[[command]]
+id = "selection.distr"
+category = "selection"
+worldedit = "//distr"
+aliases = []
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "mask"]
+tests = ["tests/new_commands.rs::size_count_and_distribution_report_the_selection"]
+notes = "Basic distribution works; no `-c`, `-d`, `-m <sourceMask>` or pagination."
+flags = ["[-c]", "[-d]", "[-p <page>]", "[-m <sourceMask>]"]
+
+[[command]]
+id = "selection.expand"
+category = "selection"
+worldedit = "//expand"
+aliases = []
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection"]
+tests = []
+notes = "Amount/direction/facing works; `[reverseAmount]` is not parsed."
+flags = ["<amount>", "[reverseAmount]", "[direction]"]
+
+[[command]]
+id = "selection.expand.vert"
+category = "selection"
+worldedit = "//expand vert"
+aliases = []
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "selection"]
+tests = []
+notes = "Uses hard-coded -64..319 rather than the dimension build limits."
+flags = []
+
+[[command]]
+id = "selection.hpos1"
+category = "selection"
+worldedit = "//hpos1"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "selection"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "selection.hpos2"
+category = "selection"
+worldedit = "//hpos2"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "selection"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "selection.inset"
+category = "selection"
+worldedit = "//inset"
+aliases = []
+status = "done"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection"]
+tests = ["tests/new_commands.rs::shift_outset_and_inset_move_the_selection_geometry"]
+notes = "`-h`/`-v` flags supported."
+flags = ["<amount>", "[-h]", "[-v]"]
+
+[[command]]
+id = "selection.outset"
+category = "selection"
+worldedit = "//outset"
+aliases = []
+status = "done"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection"]
+tests = ["tests/new_commands.rs::shift_outset_and_inset_move_the_selection_geometry"]
+notes = "`-h`/`-v` flags supported."
+flags = ["<amount>", "[-h]", "[-v]"]
+
+[[command]]
+id = "selection.pos"
+category = "selection"
+worldedit = "//pos"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["[pos1]", "[pos2...]", "[-s <selectorChoice>]"]
+
+[[command]]
+id = "selection.pos1"
+category = "selection"
+worldedit = "//pos1"
+aliases = []
+status = "done"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection"]
+tests = ["tests/commands.rs::pos_commands_set_a_selection"]
+notes = "Coordinate argument and player-position default both work."
+flags = ["[coordinates]"]
+
+[[command]]
+id = "selection.pos2"
+category = "selection"
+worldedit = "//pos2"
+aliases = []
+status = "done"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection"]
+tests = ["tests/commands.rs::pos_commands_set_a_selection"]
+notes = "Coordinate argument and player-position default both work."
+flags = ["[coordinates]"]
+
+[[command]]
+id = "selection.sel"
+category = "selection"
+worldedit = "//sel"
+aliases = ["/;", "//desel", "//deselect"]
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "selection"]
+tests = ["tests/shapes.rs::sel_sets_the_shape_for_later_corners", "tests/shapes.rs::sel_reports_the_current_shape"]
+notes = "cuboid/sphere/cylinder only; no polygon, convex, ellipsoid or multi-point selectors, and no `-d` default-selector switch."
+flags = ["[selectorChoiceOrList]", "[-d]"]
+
+[[command]]
+id = "selection.shift"
+category = "selection"
+worldedit = "//shift"
+aliases = []
+status = "done"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection"]
+tests = ["tests/new_commands.rs::shift_outset_and_inset_move_the_selection_geometry"]
+notes = "Amount plus direction/facing default."
+flags = ["<amount>", "[direction]"]
+
+[[command]]
+id = "selection.size"
+category = "selection"
+worldedit = "//size"
+aliases = []
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection"]
+tests = ["tests/new_commands.rs::size_count_and_distribution_report_the_selection"]
+notes = "Selection size works; no `-c` clipboard mode."
+flags = ["[-c]"]
+
+[[command]]
+id = "selection.toggleeditwand"
+category = "selection"
+worldedit = "/toggleeditwand"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "selection"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "selection.trim"
+category = "selection"
+worldedit = "//trim"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "mask"]
+tests = []
+notes = "Not implemented."
+flags = ["[mask]"]
+
+[[command]]
+id = "selection.wand"
+category = "selection"
+worldedit = "//wand"
+aliases = []
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection"]
+tests = ["tests/commands.rs::wand_command_reports_the_wand_item"]
+notes = "Gives the selection wand; no `-n` navigation-wand mode."
+flags = ["[-n]"]
+
+[[command]]
+id = "region.center"
+category = "region"
+worldedit = "//center"
+aliases = ["//middle"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "selection", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>"]
+
+[[command]]
+id = "region.curve"
+category = "region"
+worldedit = "//curve"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "pattern"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>", "[thickness]", "[-h]"]
+
+[[command]]
+id = "region.deform"
+category = "region"
+worldedit = "//deform"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "block-states", "expression"]
+tests = []
+notes = "Not implemented."
+flags = ["<expression...>", "[-r]", "[-o]", "[-c]", "[-l]"]
+
+[[command]]
+id = "region.faces"
+category = "region"
+worldedit = "//faces"
+aliases = ["//outline"]
+status = "done"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "selection", "world-write", "pattern"]
+tests = ["tests/new_commands.rs::faces_builds_the_full_shell", "tests/editor.rs::outline_builds_the_full_shell"]
+notes = "Full shell; `//outline` alias is accepted."
+flags = ["<pattern>"]
+
+[[command]]
+id = "region.flora"
+category = "region"
+worldedit = "//flora"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["[density]"]
+
+[[command]]
+id = "region.forest"
+category = "region"
+worldedit = "//forest"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["[type]", "[density]"]
+
+[[command]]
+id = "region.hollow"
+category = "region"
+worldedit = "//hollow"
+aliases = []
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "mask", "pattern"]
+tests = ["tests/new_commands.rs::hollow_leaves_air_inside_and_stone_on_the_shell"]
+notes = "Thickness and pattern work, but the interior test is axis-based rather than WorldEdit's Manhattan-distance thickness."
+flags = ["[thickness]", "[pattern]"]
+
+[[command]]
+id = "region.line"
+category = "region"
+worldedit = "//line"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "pattern"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>", "[thickness]", "[-h]"]
+
+[[command]]
+id = "region.move"
+category = "region"
+worldedit = "//move"
+aliases = []
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "clipboard", "entities"]
+tests = ["tests/new_commands.rs::move_east_clears_the_source_and_shifts_the_selection"]
+notes = "`-a`, direction and leave-pattern only; no `-e`, `-b`, `-s`, `-r` or `-m <mask>`."
+flags = ["[multiplier]", "[offset]", "[replace]", "[-s]", "[-a]", "[-e]", "[-b]", "[-m <mask>]"]
+
+[[command]]
+id = "region.naturalize"
+category = "region"
+worldedit = "//naturalize"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "selection", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "region.overlay"
+category = "region"
+worldedit = "//overlay"
+aliases = []
+status = "done"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "pattern"]
+tests = ["tests/new_commands.rs::overlay_places_the_pattern_on_the_surface"]
+notes = "Pattern replaces the surface layer."
+flags = ["<pattern>"]
+
+[[command]]
+id = "region.regen"
+category = "region"
+worldedit = "//regen"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "chunks"]
+tests = []
+notes = "Not implemented."
+flags = ["[seed]", "[-b]", "[-c]"]
+
+[[command]]
+id = "region.replace"
+category = "region"
+worldedit = "//replace"
+aliases = ["//re", "//rep"]
+status = "done"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "selection", "world-write", "mask", "pattern"]
+tests = ["tests/commands.rs::replace_command_changes_only_the_masked_block"]
+notes = "Optional mask plus replacement pattern."
+flags = ["[from]", "<to>"]
+
+[[command]]
+id = "region.set"
+category = "region"
+worldedit = "//set"
+aliases = []
+status = "done"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "pattern"]
+tests = ["tests/commands.rs::set_command_fills_the_selection_and_reports_a_count", "tests/editor.rs::set_fills_the_whole_cuboid"]
+notes = "Pattern fill over the full selection."
+flags = ["<pattern>"]
+
+[[command]]
+id = "region.smooth"
+category = "region"
+worldedit = "//smooth"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "mask"]
+tests = []
+notes = "Not implemented."
+flags = ["[iterations]", "[mask]"]
+
+[[command]]
+id = "region.snowsmooth"
+category = "region"
+worldedit = "//snowsmooth"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "mask"]
+tests = []
+notes = "Not implemented."
+flags = ["[iterations]", "[-l <snowBlockCount>]", "[-m <mask>]"]
+
+[[command]]
+id = "region.stack"
+category = "region"
+worldedit = "//stack"
+aliases = []
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "clipboard", "entities"]
+tests = ["tests/new_commands.rs::stack_up_repeats_the_selection_and_updates_its_bounds"]
+notes = "`-a` and six cardinal directions only; no `-e`, `-b`, `-r`, `-s` or `-m <mask>`."
+flags = ["[count]", "[offset]", "[-s]", "[-a]", "[-e]", "[-b]", "[-r]", "[-m <mask>]"]
+
+[[command]]
+id = "region.update"
+category = "region"
+worldedit = "//update"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["[sideEffectSet]"]
+
+[[command]]
+id = "region.walls"
+category = "region"
+worldedit = "//walls"
+aliases = []
+status = "done"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "pattern"]
+tests = ["tests/editor.rs::walls_build_the_four_sides_but_not_the_lid"]
+notes = "Four vertical walls, no lid."
+flags = ["<pattern>"]
+
+[[command]]
+id = "generation.cone"
+category = "generation"
+worldedit = "//cone"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "pattern", "chunks"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>", "<radii>", "[height]", "[-h]", "[thickness]"]
+
+[[command]]
+id = "generation.cyl"
+category = "generation"
+worldedit = "//cyl"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "pattern", "chunks"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>", "<radii>", "[height]", "[-h]"]
+
+[[command]]
+id = "generation.feature"
+category = "generation"
+worldedit = "//feature"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "chunks"]
+tests = []
+notes = "Not implemented."
+flags = ["<feature>"]
+
+[[command]]
+id = "generation.forestgen"
+category = "generation"
+worldedit = "/forestgen"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "chunks"]
+tests = []
+notes = "Not implemented."
+flags = ["[size]", "[type]", "[density]"]
+
+[[command]]
+id = "generation.generate"
+category = "generation"
+worldedit = "//generate"
+aliases = ["//gen", "//g"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "selection", "world-write", "worldgen", "pattern", "chunks", "expression"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>", "<expression...>", "[-h]", "[-r]", "[-o]", "[-c]"]
+
+[[command]]
+id = "generation.generatebiome"
+category = "generation"
+worldedit = "//generatebiome"
+aliases = ["//genbiome", "//gb"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "selection", "world-write", "worldgen", "chunks", "expression"]
+tests = []
+notes = "Not implemented."
+flags = ["<target>", "<expression...>", "[-h]", "[-r]", "[-o]", "[-c]"]
+
+[[command]]
+id = "generation.hcyl"
+category = "generation"
+worldedit = "//hcyl"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "pattern", "chunks"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>", "<radii>", "[height]"]
+
+[[command]]
+id = "generation.hpyramid"
+category = "generation"
+worldedit = "//hpyramid"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "pattern", "chunks"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>", "<size>"]
+
+[[command]]
+id = "generation.hsphere"
+category = "generation"
+worldedit = "//hsphere"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "pattern", "chunks"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>", "<radii>", "[-r]"]
+
+[[command]]
+id = "generation.pumpkins"
+category = "generation"
+worldedit = "/pumpkins"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "chunks"]
+tests = []
+notes = "Not implemented."
+flags = ["[size]"]
+
+[[command]]
+id = "generation.pyramid"
+category = "generation"
+worldedit = "//pyramid"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "pattern", "chunks"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>", "<size>", "[-h]"]
+
+[[command]]
+id = "generation.sphere"
+category = "generation"
+worldedit = "//sphere"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "pattern", "chunks"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>", "<radii>", "[-r]", "[-h]"]
+
+[[command]]
+id = "generation.structure"
+category = "generation"
+worldedit = "//structure"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "chunks"]
+tests = []
+notes = "Not implemented."
+flags = ["<feature>"]
+
+[[command]]
+id = "schematic.clearclipboard"
+category = "schematic"
+worldedit = "/clearclipboard"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "clipboard", "persistence", "block-states", "nbt"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "schematic.copy"
+category = "schematic"
+worldedit = "//copy"
+aliases = []
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "clipboard", "persistence", "block-states", "nbt", "entities"]
+tests = ["tests/commands.rs::copy_paste_rotate_flip_and_desel_commands", "tests/editor.rs::copy_and_paste_preserve_states_and_block_entity_nbt"]
+notes = "Blocks and block entities copy; no `-e` entities, `-b` biomes or `-m <mask>`."
+flags = ["[-e]", "[-b]", "[-m <mask>]"]
+
+[[command]]
+id = "schematic.cut"
+category = "schematic"
+worldedit = "//cut"
+aliases = []
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "clipboard", "persistence", "block-states", "nbt", "entities"]
+tests = ["tests/editor.rs::cut_copies_the_selection_and_empties_it"]
+notes = "Copies then clears; no `-e`, `-b`, leave-pattern or `-m <mask>`."
+flags = ["[leavePattern]", "[-e]", "[-b]", "[-m <mask>]"]
+
+[[command]]
+id = "schematic.flip"
+category = "schematic"
+worldedit = "//flip"
+aliases = ["//mirror"]
+status = "done"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "clipboard", "persistence", "block-states", "nbt"]
+tests = ["tests/new_commands.rs::rotate_and_flip_commands_transform_the_clipboard", "tests/rotation.rs::flip_clipboard_updown_mirrors_y_and_updates_the_pivot"]
+notes = "Six directions plus facing default; `//mirror` alias is not registered."
+flags = ["[direction]"]
+
+[[command]]
+id = "schematic.paste"
+category = "schematic"
+worldedit = "//paste"
+aliases = []
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "clipboard", "persistence", "block-states", "nbt", "entities"]
+tests = ["tests/new_commands.rs::paste_at_origin_ignores_the_player_position", "tests/new_commands.rs::paste_source_mask_keeps_only_matching_clipboard_cells"]
+notes = "`-a`, `-o`, `-s`, `-n`, `-v`, `-m` work; `-e`/`-b` are parsed but unsupported."
+flags = ["[-a]", "[-v]", "[-o]", "[-s]", "[-n]", "[-e]", "[-b]", "[-m <sourceMask>]"]
+
+[[command]]
+id = "schematic.revolve"
+category = "schematic"
+worldedit = "//revolve"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "clipboard", "persistence", "block-states", "nbt", "entities"]
+tests = []
+notes = "Not implemented."
+flags = ["<pasteCount>", "[-m <mask>]", "[-r]", "[-e]", "[-b]"]
+
+[[command]]
+id = "schematic.rotate"
+category = "schematic"
+worldedit = "//rotate"
+aliases = []
+status = "done"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "clipboard", "persistence", "block-states", "nbt"]
+tests = ["tests/new_commands.rs::rotate_and_flip_commands_transform_the_clipboard", "tests/rotation.rs::rotation_keeps_block_entities_and_updates_their_coordinates"]
+notes = "Y/X/Z multiples of 90 rotate blocks, block entities and the pivot."
+flags = ["<rotateY>", "[rotateX]", "[rotateZ]"]
+
+[[command]]
+id = "schematic.schematic"
+category = "schematic"
+worldedit = "/schematic"
+aliases = ["/schem", "//schematic", "//schem"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "clipboard", "persistence", "block-states", "nbt"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "schematic.schematic.delete"
+category = "schematic"
+worldedit = "/schematic delete"
+aliases = ["/schematic d"]
+status = "done"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "clipboard", "persistence", "block-states", "nbt"]
+tests = ["tests/new_commands.rs::schematic_commands_save_load_list_and_delete"]
+notes = "Deletes the named schematic."
+flags = ["<schematic>"]
+
+[[command]]
+id = "schematic.schematic.formats"
+category = "schematic"
+worldedit = "/schematic formats"
+aliases = ["/schematic listformats", "/schematic f"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "clipboard", "persistence", "block-states", "nbt"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "schematic.schematic.list"
+category = "schematic"
+worldedit = "/schematic list"
+aliases = ["/schematic all", "/schematic ls"]
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "clipboard", "persistence", "block-states", "nbt"]
+tests = ["tests/new_commands.rs::schematic_commands_save_load_list_and_delete"]
+notes = "Lists schematics; no `-d`/`-n` date sorting or `-p` pagination."
+flags = ["[-p <page>]", "[-d]", "[-n]"]
+
+[[command]]
+id = "schematic.schematic.load"
+category = "schematic"
+worldedit = "/schematic load"
+aliases = []
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "clipboard", "persistence", "block-states", "nbt"]
+tests = ["tests/new_commands.rs::schematic_commands_save_load_list_and_delete"]
+notes = "Loads Sponge v3; no `[format]` argument or legacy formats."
+flags = ["<schematic>", "[format]"]
+
+[[command]]
+id = "schematic.schematic.save"
+category = "schematic"
+worldedit = "/schematic save"
+aliases = []
+status = "partial"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "clipboard", "persistence", "block-states", "nbt"]
+tests = ["tests/new_commands.rs::schematic_commands_save_load_list_and_delete", "tests/schematics.rs::schematic_round_trip_keeps_states_cells_entities_and_data_version"]
+notes = "Saves Sponge v3; no `-f` overwrite flag, `[format]` argument or legacy output."
+flags = ["<filename>", "[format]", "[-f]"]
+
+[[command]]
+id = "schematic.schematic.share"
+category = "schematic"
+worldedit = "/schematic share"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "clipboard", "persistence", "block-states", "nbt"]
+tests = []
+notes = "Not implemented."
+flags = ["[schematicName]", "[destination]", "[format]"]
+
+[[command]]
+id = "tools.cycler"
+category = "tools"
+worldedit = "/cycler"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "tool-binding"]
+tests = []
+notes = "Deprecated alias; implement as an alias of `/tool cycler`."
+flags = []
+
+[[command]]
+id = "tools.deltree"
+category = "tools"
+worldedit = "/deltree"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "tool-binding"]
+tests = []
+notes = "Deprecated alias; implement as an alias of `/tool deltree`."
+flags = []
+
+[[command]]
+id = "tools.farwand"
+category = "tools"
+worldedit = "/farwand"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "tool-binding"]
+tests = []
+notes = "Deprecated alias; implement as an alias of `/tool farwand`."
+flags = []
+
+[[command]]
+id = "tools.floodfill"
+category = "tools"
+worldedit = "/floodfill"
+aliases = ["/flood"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "tool-binding"]
+tests = []
+notes = "Deprecated alias; implement as an alias of `/tool floodfill`."
+flags = ["<pattern>", "<range>"]
+
+[[command]]
+id = "tools.info"
+category = "tools"
+worldedit = "/info"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "tool-binding"]
+tests = []
+notes = "Deprecated alias; implement as an alias of `/tool info`."
+flags = []
+
+[[command]]
+id = "tools.lrbuild"
+category = "tools"
+worldedit = "/lrbuild"
+aliases = ["//lrbuild"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "tool-binding"]
+tests = []
+notes = "Deprecated alias; implement as an alias of `/tool lrbuild`."
+flags = ["<primary>", "<secondary>"]
+
+[[command]]
+id = "tools.mask"
+category = "tools"
+worldedit = "/mask"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "tool-binding", "pattern"]
+tests = []
+notes = "Not implemented."
+flags = ["[mask]"]
+
+[[command]]
+id = "tools.material"
+category = "tools"
+worldedit = "/material"
+aliases = ["//material"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "tool-binding", "pattern"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>"]
+
+[[command]]
+id = "tools.navwand"
+category = "tools"
+worldedit = "/navwand"
+aliases = ["//navwand"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "tool-binding"]
+tests = []
+notes = "Deprecated alias; implement as an alias of `/tool navwand`."
+flags = []
+
+[[command]]
+id = "tools.none"
+category = "tools"
+worldedit = "/none"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "tool-binding"]
+tests = []
+notes = "Deprecated alias; implement as an alias of `/tool none`."
+flags = []
+
+[[command]]
+id = "tools.range"
+category = "tools"
+worldedit = "/range"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = ["<range>"]
+
+[[command]]
+id = "tools.repl"
+category = "tools"
+worldedit = "/repl"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "tool-binding"]
+tests = []
+notes = "Deprecated alias; implement as an alias of `/tool repl`."
+flags = ["<pattern>"]
+
+[[command]]
+id = "tools.selwand"
+category = "tools"
+worldedit = "/selwand"
+aliases = ["//selwand"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "tool-binding"]
+tests = []
+notes = "Deprecated alias; implement as an alias of `/tool selwand`."
+flags = []
+
+[[command]]
+id = "tools.size"
+category = "tools"
+worldedit = "/size"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = ["<size>"]
+
+[[command]]
+id = "tools.superpickaxe-toggle"
+category = "tools"
+worldedit = "//"
+aliases = ["/,"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = ["[superPickaxe]"]
+
+[[command]]
+id = "tools.tool"
+category = "tools"
+worldedit = "/tool"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "tools.tool.cycler"
+category = "tools"
+worldedit = "/tool cycler"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "tools.tool.deltree"
+category = "tools"
+worldedit = "/tool deltree"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "tools.tool.farwand"
+category = "tools"
+worldedit = "/tool farwand"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "tools.tool.floodfill"
+category = "tools"
+worldedit = "/tool floodfill"
+aliases = ["/tool flood"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>", "<range>"]
+
+[[command]]
+id = "tools.tool.info"
+category = "tools"
+worldedit = "/tool info"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "tools.tool.lrbuild"
+category = "tools"
+worldedit = "/tool lrbuild"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = ["<primary>", "<secondary>"]
+
+[[command]]
+id = "tools.tool.navwand"
+category = "tools"
+worldedit = "/tool navwand"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "tools.tool.none"
+category = "tools"
+worldedit = "/tool none"
+aliases = ["/tool unbind"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "tools.tool.repl"
+category = "tools"
+worldedit = "/tool repl"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>"]
+
+[[command]]
+id = "tools.tool.selwand"
+category = "tools"
+worldedit = "/tool selwand"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "tools.tool.stacker"
+category = "tools"
+worldedit = "/tool stacker"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = ["[range]", "[mask]"]
+
+[[command]]
+id = "tools.tool.tree"
+category = "tools"
+worldedit = "/tool tree"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = ["[type]"]
+
+[[command]]
+id = "tools.tracemask"
+category = "tools"
+worldedit = "/tracemask"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "tool-binding"]
+tests = []
+notes = "Not implemented."
+flags = ["[mask]"]
+
+[[command]]
+id = "tools.tree"
+category = "tools"
+worldedit = "/tree"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "tool-binding"]
+tests = []
+notes = "Deprecated alias; implement as an alias of `/tool tree`."
+flags = ["[type]"]
+
+[[command]]
+id = "super-pickaxe.superpickaxe"
+category = "super-pickaxe"
+worldedit = "/superpickaxe"
+aliases = ["/pickaxe", "/sp"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "super-pickaxe", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "super-pickaxe.superpickaxe.area"
+category = "super-pickaxe"
+worldedit = "/superpickaxe area"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "super-pickaxe", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["<range>"]
+
+[[command]]
+id = "super-pickaxe.superpickaxe.recursive"
+category = "super-pickaxe"
+worldedit = "/superpickaxe recursive"
+aliases = ["/superpickaxe recur"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "super-pickaxe", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["<range>"]
+
+[[command]]
+id = "super-pickaxe.superpickaxe.single"
+category = "super-pickaxe"
+worldedit = "/superpickaxe single"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "super-pickaxe", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "brushes.brush"
+category = "brushes"
+worldedit = "/brush"
+aliases = ["/br", "//brush", "//br"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "brushes.brush.apply"
+category = "brushes"
+worldedit = "/brush apply"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["<shape>", "[radius]"]
+
+[[command]]
+id = "brushes.brush.biome"
+category = "brushes"
+worldedit = "/brush biome"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write", "biomes"]
+tests = []
+notes = "Not implemented."
+flags = ["<shape>", "[radius]", "<biomeType>", "[-c]"]
+
+[[command]]
+id = "brushes.brush.butcher"
+category = "brushes"
+worldedit = "/brush butcher"
+aliases = ["/brush kill"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["[radius]", "[-p]", "[-n]", "[-g]", "[-a]", "[-b]", "[-t]", "[-f]", "[-r]", "[-w]"]
+
+[[command]]
+id = "brushes.brush.clipboard"
+category = "brushes"
+worldedit = "/brush clipboard"
+aliases = ["/brush copy"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "brush-binding", "pattern", "world-write", "clipboard", "entities"]
+tests = []
+notes = "Not implemented."
+flags = ["[-a]", "[-v]", "[-o]", "[-e]", "[-b]", "[-m <sourceMask>]"]
+
+[[command]]
+id = "brushes.brush.cylinder"
+category = "brushes"
+worldedit = "/brush cylinder"
+aliases = ["/brush cyl", "/brush c"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>", "[radius]", "[height]", "[-h]"]
+
+[[command]]
+id = "brushes.brush.deform"
+category = "brushes"
+worldedit = "/brush deform"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["<shape>", "[radius]", "[expression]", "[-r]", "[-o]"]
+
+[[command]]
+id = "brushes.brush.dilate"
+category = "brushes"
+worldedit = "/brush dilate"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["[brushSize]"]
+
+[[command]]
+id = "brushes.brush.erode"
+category = "brushes"
+worldedit = "/brush erode"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["[brushSize]"]
+
+[[command]]
+id = "brushes.brush.extinguish"
+category = "brushes"
+worldedit = "/brush extinguish"
+aliases = ["/brush ex"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["[radius]"]
+
+[[command]]
+id = "brushes.brush.feature"
+category = "brushes"
+worldedit = "/brush feature"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["<shape>", "[radius]", "[density]", "<type>"]
+
+[[command]]
+id = "brushes.brush.forest"
+category = "brushes"
+worldedit = "/brush forest"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["<shape>", "[radius]", "[density]", "<type>"]
+
+[[command]]
+id = "brushes.brush.gravity"
+category = "brushes"
+worldedit = "/brush gravity"
+aliases = ["/brush grav"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["[radius]", "[-h <height>]"]
+
+[[command]]
+id = "brushes.brush.heightmap"
+category = "brushes"
+worldedit = "/brush heightmap"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["<imageName>", "[radius]", "[intensity]", "[-e]", "[-f]", "[-r]"]
+
+[[command]]
+id = "brushes.brush.lower"
+category = "brushes"
+worldedit = "/brush lower"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["<shape>", "[radius]"]
+
+[[command]]
+id = "brushes.brush.morph"
+category = "brushes"
+worldedit = "/brush morph"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["[brushSize]", "[minErodeFaces]", "[numErodeIterations]", "[minDilateFaces]", "[numDilateIterations]"]
+
+[[command]]
+id = "brushes.brush.none"
+category = "brushes"
+worldedit = "/brush none"
+aliases = ["/brush unbind"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "brushes.brush.paint"
+category = "brushes"
+worldedit = "/brush paint"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["<shape>", "[radius]", "[density]"]
+
+[[command]]
+id = "brushes.brush.raise"
+category = "brushes"
+worldedit = "/brush raise"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["<shape>", "[radius]"]
+
+[[command]]
+id = "brushes.brush.set"
+category = "brushes"
+worldedit = "/brush set"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["<shape>", "[radius]", "<pattern>"]
+
+[[command]]
+id = "brushes.brush.smooth"
+category = "brushes"
+worldedit = "/brush smooth"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["[radius]", "[iterations]", "[mask]"]
+
+[[command]]
+id = "brushes.brush.snow"
+category = "brushes"
+worldedit = "/brush snow"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["<shape>", "[radius]", "[-s]"]
+
+[[command]]
+id = "brushes.brush.snowsmooth"
+category = "brushes"
+worldedit = "/brush snowsmooth"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["[radius]", "[iterations]", "[-l <snowBlockCount>]", "[-m <mask>]"]
+
+[[command]]
+id = "brushes.brush.sphere"
+category = "brushes"
+worldedit = "/brush sphere"
+aliases = ["/brush s"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>", "[radius]", "[-h]"]
+
+[[command]]
+id = "brushes.brush.splatter"
+category = "brushes"
+worldedit = "/brush splatter"
+aliases = ["/brush splat"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "brush-binding", "pattern", "world-write"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>", "[radius]", "[decay]"]
+
+[[command]]
+id = "biome.biomeinfo"
+category = "biome"
+worldedit = "/biomeinfo"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "biomes", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["[-t]", "[-p]"]
+
+[[command]]
+id = "biome.biomelist"
+category = "biome"
+worldedit = "/biomelist"
+aliases = ["/biomels"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "biomes", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["[-p <page>]"]
+
+[[command]]
+id = "biome.replacebiome"
+category = "biome"
+worldedit = "//replacebiome"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "biomes", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["<from>", "<target>", "[-p]"]
+
+[[command]]
+id = "biome.setbiome"
+category = "biome"
+worldedit = "//setbiome"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "biomes", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["<target>", "[-p]"]
+
+[[command]]
+id = "chunk.chunkinfo"
+category = "chunk"
+worldedit = "/chunkinfo"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "chunks", "selection"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "chunk.delchunks"
+category = "chunk"
+worldedit = "/delchunks"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "chunks", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["[-o <beforeTime>]"]
+
+[[command]]
+id = "chunk.listchunks"
+category = "chunk"
+worldedit = "/listchunks"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "chunks", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["[-p <page>]"]
+
+[[command]]
+id = "snapshot.restore"
+category = "snapshot"
+worldedit = "/restore"
+aliases = ["//restore"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "chunks", "persistence", "history"]
+tests = []
+notes = "Not implemented."
+flags = ["[snapshot]"]
+
+[[command]]
+id = "snapshot.snapshot"
+category = "snapshot"
+worldedit = "/snapshot"
+aliases = ["/snap"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "chunks", "persistence", "history"]
+tests = []
+notes = "Not implemented."
+flags = []
+
+[[command]]
+id = "snapshot.snapshot.after"
+category = "snapshot"
+worldedit = "/snapshot after"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "chunks", "persistence", "history"]
+tests = []
+notes = "Not implemented."
+flags = ["<date>"]
+
+[[command]]
+id = "snapshot.snapshot.before"
+category = "snapshot"
+worldedit = "/snapshot before"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "chunks", "persistence", "history"]
+tests = []
+notes = "Not implemented."
+flags = ["<date>"]
+
+[[command]]
+id = "snapshot.snapshot.list"
+category = "snapshot"
+worldedit = "/snapshot list"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "chunks", "persistence", "history"]
+tests = []
+notes = "Not implemented."
+flags = ["[-p <page>]"]
+
+[[command]]
+id = "snapshot.snapshot.sel"
+category = "snapshot"
+worldedit = "/snapshot sel"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "chunks", "persistence", "history"]
+tests = []
+notes = "Not implemented."
+flags = ["<index>"]
+
+[[command]]
+id = "snapshot.snapshot.use"
+category = "snapshot"
+worldedit = "/snapshot use"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "chunks", "persistence", "history"]
+tests = []
+notes = "Not implemented."
+flags = ["<name>"]
+
+[[command]]
+id = "scripting.cs"
+category = "scripting"
+worldedit = "/cs"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "scripting", "expression"]
+tests = []
+notes = "Not implemented."
+flags = ["<filename>", "[args...]"]
+
+[[command]]
+id = "scripting.s"
+category = "scripting"
+worldedit = "/.s"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "scripting", "expression"]
+tests = []
+notes = "Not implemented."
+flags = ["[args...]"]
+
+[[command]]
+id = "utility.butcher"
+category = "utility"
+worldedit = "/butcher"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "world-write", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["[radius]", "[-p]", "[-n]", "[-g]", "[-a]", "[-b]", "[-t]", "[-f]", "[-r]", "[-w]"]
+
+[[command]]
+id = "utility.calculate"
+category = "utility"
+worldedit = "//calculate"
+aliases = ["//calc", "//eval", "//evaluate", "//solve"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection", "expression"]
+tests = []
+notes = "Not implemented."
+flags = ["<input...>"]
+
+[[command]]
+id = "utility.drain"
+category = "utility"
+worldedit = "//drain"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "world-write", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["<radius>", "[-w]"]
+
+[[command]]
+id = "utility.extinguish"
+category = "utility"
+worldedit = "/extinguish"
+aliases = ["//ex", "//ext", "//extinguish", "/ex", "/ext"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["[radius]"]
+
+[[command]]
+id = "utility.fill"
+category = "utility"
+worldedit = "//fill"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "world-write", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>", "<radius>", "[depth]"]
+
+[[command]]
+id = "utility.fillr"
+category = "utility"
+worldedit = "//fillr"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "world-write", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["<pattern>", "<radius>", "[depth]"]
+
+[[command]]
+id = "utility.fixlava"
+category = "utility"
+worldedit = "/fixlava"
+aliases = ["//fixlava"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["<radius>"]
+
+[[command]]
+id = "utility.fixwater"
+category = "utility"
+worldedit = "/fixwater"
+aliases = ["//fixwater"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["<radius>"]
+
+[[command]]
+id = "utility.green"
+category = "utility"
+worldedit = "/green"
+aliases = ["//green"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["[size]", "[height]", "[-f]"]
+
+[[command]]
+id = "utility.help"
+category = "utility"
+worldedit = "//help"
+aliases = []
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "flags", "world-write", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["[-s]", "[-p <page>]", "[command...]"]
+
+[[command]]
+id = "utility.remove"
+category = "utility"
+worldedit = "/remove"
+aliases = ["/rem", "/rement"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection", "entities"]
+tests = []
+notes = "Not implemented."
+flags = ["<remover>", "<radius>"]
+
+[[command]]
+id = "utility.removeabove"
+category = "utility"
+worldedit = "/removeabove"
+aliases = ["//removeabove"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["[size]", "[height]"]
+
+[[command]]
+id = "utility.removebelow"
+category = "utility"
+worldedit = "/removebelow"
+aliases = ["//removebelow"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["[size]", "[height]"]
+
+[[command]]
+id = "utility.removenear"
+category = "utility"
+worldedit = "/removenear"
+aliases = ["//removenear"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["<mask>", "[radius]"]
+
+[[command]]
+id = "utility.replacenear"
+category = "utility"
+worldedit = "/replacenear"
+aliases = ["//replacenear"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["<radius>", "[from]", "<to>"]
+
+[[command]]
+id = "utility.snow"
+category = "utility"
+worldedit = "/snow"
+aliases = ["//snow"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["[size]", "[height]", "[-s]"]
+
+[[command]]
+id = "utility.thaw"
+category = "utility"
+worldedit = "/thaw"
+aliases = ["//thaw"]
+status = "todo"
+weight = 1
+semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
+tests = []
+notes = "Not implemented."
+flags = ["[size]", "[height]"]

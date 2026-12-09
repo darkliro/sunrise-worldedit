@@ -1,0 +1,37 @@
+name = "walls_leaves_center_column"
+description = "//walls fills the perimeter columns of the selection and nothing inside them."
+world = "test:world"
+player_position = [0, 64, 0]
+air_min = [0, 64, 0]
+air_max = [2, 65, 2]
+
+[[steps]]
+run = "//pos1 0,64,0"
+
+[[steps]]
+run = "//pos2 2,65,2"
+
+[[steps]]
+run = "//walls minecraft:stone"
+messages = ["16 blocks changed"]
+blocks_changed = 16
+
+[[expect.blocks]]
+pos = [0, 64, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [2, 65, 2]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [1, 64, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [1, 64, 1]
+state = "minecraft:air"
+
+[[expect.blocks]]
+pos = [1, 65, 1]
+state = "minecraft:air"

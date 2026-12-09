@@ -1,0 +1,47 @@
+name = "hollow_thickness_one"
+description = "//hollow 1 clears only the one-cell interior of a 3x3x3 stone cube."
+world = "test:world"
+player_position = [0, 64, 0]
+air_min = [0, 64, 0]
+air_max = [2, 66, 2]
+
+[[steps]]
+run = "//pos1 0,64,0"
+
+[[steps]]
+run = "//pos2 2,66,2"
+
+[[steps]]
+run = "//set minecraft:stone"
+messages = ["27 blocks changed"]
+blocks_changed = 27
+
+[[steps]]
+run = "//hollow 1"
+messages = ["1 blocks changed"]
+blocks_changed = 1
+
+[expect.selection]
+min = [0, 64, 0]
+max = [2, 66, 2]
+volume = 27
+
+[expect.history]
+undo = 2
+redo = 0
+
+[[expect.blocks]]
+pos = [1, 65, 1]
+state = "minecraft:air"
+
+[[expect.blocks]]
+pos = [0, 64, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [2, 66, 2]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [1, 64, 1]
+state = "minecraft:stone"

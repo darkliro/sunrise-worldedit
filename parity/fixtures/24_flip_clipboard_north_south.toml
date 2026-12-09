@@ -1,0 +1,59 @@
+name = "flip_clipboard_north_south"
+description = "//flip north mirrors the clipboard across the north-south plane and swaps east/west stair facing."
+world = "test:world"
+player_position = [10, 64, 10]
+air_min = [9, 64, 10]
+air_max = [20, 64, 20]
+
+[[blocks]]
+pos = [10, 64, 10]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [11, 64, 10]
+state = "minecraft:oak_stairs[facing=east,half=bottom]"
+
+[[steps]]
+run = "//pos1 10,64,10"
+
+[[steps]]
+run = "//pos2 11,64,10"
+
+[[steps]]
+run = "//copy"
+messages = ["Copied 2 blocks"]
+
+[[steps]]
+run = "//flip north"
+messages = ["Clipboard flipped north-south"]
+
+[[steps]]
+position = [20, 64, 20]
+run = "//paste -s"
+messages = ["2 blocks changed"]
+
+[expect.selection]
+min = [19, 64, 20]
+max = [20, 64, 20]
+volume = 2
+
+[expect.clipboard]
+origin = [10, 64, 10]
+source_min = [9, 64, 10]
+size = [2, 1, 1]
+
+[[expect.clipboard.cells]]
+pos = [0, 0, 0]
+state = "minecraft:oak_stairs[facing=west,half=bottom]"
+
+[[expect.clipboard.cells]]
+pos = [1, 0, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [19, 64, 20]
+state = "minecraft:oak_stairs[facing=west,half=bottom]"
+
+[[expect.blocks]]
+pos = [20, 64, 20]
+state = "minecraft:stone"

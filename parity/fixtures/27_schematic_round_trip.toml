@@ -1,0 +1,67 @@
+name = "schematic_round_trip"
+description = "//copy, //schem save, //schem load and //paste keep the block palette and geometry through a .schem file."
+world = "test:world"
+player_position = [10, 64, 10]
+air_min = [10, 64, 10]
+air_max = [21, 64, 20]
+
+[[blocks]]
+pos = [10, 64, 10]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [11, 64, 10]
+state = "minecraft:dirt"
+
+[[steps]]
+run = "//pos1 10,64,10"
+
+[[steps]]
+run = "//pos2 11,64,10"
+
+[[steps]]
+run = "//copy"
+messages = ["Copied 2 blocks"]
+
+[[steps]]
+run = "//schem save parity_round_trip"
+messages = ["Saved schematic 'parity_round_trip'"]
+
+[[steps]]
+run = "//schem load parity_round_trip"
+messages = ["Loaded schematic 'parity_round_trip' (2 blocks)"]
+
+[[steps]]
+position = [20, 64, 20]
+run = "//paste -s"
+messages = ["2 blocks changed"]
+
+[expect.selection]
+min = [20, 64, 20]
+max = [21, 64, 20]
+volume = 2
+
+[expect.clipboard]
+origin = [0, 0, 0]
+source_min = [0, 0, 0]
+size = [2, 1, 1]
+world = "test:world"
+
+[[expect.clipboard.cells]]
+pos = [0, 0, 0]
+state = "minecraft:stone"
+
+[[expect.clipboard.cells]]
+pos = [1, 0, 0]
+state = "minecraft:dirt"
+
+[expect.history]
+undo = 1
+
+[[expect.blocks]]
+pos = [20, 64, 20]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [21, 64, 20]
+state = "minecraft:dirt"

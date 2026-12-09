@@ -1,0 +1,61 @@
+name = "origin_paste_restores_source"
+description = "//copy remembers the copy-time player position; //paste -o pastes back at the source coordinates."
+world = "test:world"
+player_position = [5, 64, 5]
+air_min = [5, 64, 5]
+air_max = [11, 64, 10]
+
+[[blocks]]
+pos = [10, 64, 10]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [11, 64, 10]
+state = "minecraft:dirt"
+
+[[steps]]
+run = "//pos1 10,64,10"
+
+[[steps]]
+run = "//pos2 11,64,10"
+
+[[steps]]
+run = "//copy"
+messages = ["Copied 2 blocks"]
+
+[[steps]]
+run = "//set minecraft:air"
+messages = ["2 blocks changed"]
+
+[[steps]]
+run = "//paste -o"
+messages = ["2 blocks changed"]
+
+[expect.selection]
+min = [10, 64, 10]
+max = [11, 64, 10]
+
+[expect.clipboard]
+origin = [5, 64, 5]
+source_min = [10, 64, 10]
+size = [2, 1, 1]
+world = "test:world"
+
+[[expect.clipboard.cells]]
+pos = [0, 0, 0]
+state = "minecraft:stone"
+
+[[expect.clipboard.cells]]
+pos = [1, 0, 0]
+state = "minecraft:dirt"
+
+[expect.history]
+undo = 2
+
+[[expect.blocks]]
+pos = [10, 64, 10]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [11, 64, 10]
+state = "minecraft:dirt"
