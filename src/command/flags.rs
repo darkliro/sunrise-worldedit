@@ -2,7 +2,7 @@
 
 use crate::error::{Result, WorldEditError};
 use crate::pattern::parse_mask;
-use crate::types::PasteOptions;
+use crate::types::{CopyOptions, PasteOptions};
 
 use super::args::{AxisDirection, parse_direction, parse_i32};
 
@@ -108,18 +108,12 @@ pub(crate) fn parse_move_args(
     Ok((ignore_air, count, direction, leave))
 }
 
-#[derive(Default)]
-pub(crate) struct CopyFlags {
-    pub(crate) entities: bool,
-    pub(crate) biomes: bool,
-}
-
-pub(crate) fn parse_copy_flags(args: &[String]) -> Result<CopyFlags> {
-    let mut flags = CopyFlags::default();
+pub(crate) fn parse_copy_flags(args: &[String]) -> Result<CopyOptions> {
+    let mut options = CopyOptions::default();
     for arg in args {
         match arg.as_str() {
-            "-e" => flags.entities = true,
-            "-b" => flags.biomes = true,
+            "-e" => options.entities = true,
+            "-b" => options.biomes = true,
             other => {
                 return Err(WorldEditError::Usage(format!(
                     "unknown //copy argument '{other}'"
@@ -127,23 +121,19 @@ pub(crate) fn parse_copy_flags(args: &[String]) -> Result<CopyFlags> {
             }
         }
     }
-    Ok(flags)
+    Ok(options)
 }
 
 pub(crate) struct PasteArgs {
     pub(crate) options: PasteOptions,
-    pub(crate) entities: bool,
-    pub(crate) biomes: bool,
 }
 
 pub(crate) fn parse_paste_args(args: &[String]) -> Result<PasteArgs> {
-    let usage = "//paste [-a] [-o] [-s] [-n] [-v] [-m <mask>]";
+    let usage = "//paste [-a] [-b] [-e] [-o] [-s] [-n] [-v] [-m <mask>]";
     let mut options = PasteOptions {
         skip_structure_void: true,
         ..PasteOptions::default()
     };
-    let mut entities = false;
-    let mut biomes = false;
     let mut index = 0;
     while index < args.len() {
         let arg = args[index].as_str();
@@ -153,8 +143,8 @@ pub(crate) fn parse_paste_args(args: &[String]) -> Result<PasteArgs> {
             "-s" => options.select_after = true,
             "-n" => options.preview = true,
             "-v" => options.skip_structure_void = false,
-            "-e" => entities = true,
-            "-b" => biomes = true,
+            "-e" => options.entities = true,
+            "-b" => options.biomes = true,
             "-m" => {
                 index += 1;
                 let mask = args
@@ -173,9 +163,5 @@ pub(crate) fn parse_paste_args(args: &[String]) -> Result<PasteArgs> {
         }
         index += 1;
     }
-    Ok(PasteArgs {
-        options,
-        entities,
-        biomes,
-    })
+    Ok(PasteArgs { options })
 }

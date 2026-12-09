@@ -1,5 +1,7 @@
 //! Schematic commands.
 
+use std::fs;
+
 use glam::IVec3;
 
 use crate::error::{Result, WorldEditError};
@@ -11,8 +13,8 @@ use super::registry::CommandSpec;
 
 pub static COMMANDS: &[CommandSpec] = &[CommandSpec::new(
     "//schem",
-    &["/schem"],
-    &["//schem <save|load|list|delete>"],
+    &["/schem", "/schematic", "//schematic"],
+    &["//schem <save|load|list|delete|formats|share>"],
     "sunrise.worldedit.module",
     schem,
 )
@@ -71,6 +73,45 @@ fn schem(ctx: &mut CommandContext<'_>) -> Result<()> {
                 ctx.reply(format!("Schematics: {}", schematics.join(", ")));
             }
         }
+        Some("formats") | Some("listformats") | Some("f") => {
+            ctx.reply(
+                "Formats: sponge v3 (.schem) save/load, sponge v1-v2 and legacy .schematic read, SWEM/SWEZ native modules"
+                    .to_owned(),
+            );
+        }
+        Some("share") => {
+            let name = match rest.first() {
+                Some(name) => name.clone(),
+                None => ctx
+                    .service
+                    .sessions
+                    .clipboard(ctx.player)
+                    .ok_or(WorldEditError::NoClipboard)?
+                    .block
+                    .name
+                    .clone(),
+            };
+            if name.trim().is_empty() || name == "clipboard" {
+                return Err(WorldEditError::Usage(
+                    "//schem share <name> (or save the clipboard under a name first)".to_owned(),
+                ));
+            }
+            let source = ctx.service.modules.schematic_path(&name);
+            if !source.is_file() {
+                return Err(WorldEditError::NotFound(format!(
+                    "schematic '{name}' (save it before sharing)"
+                )));
+            }
+            let share_dir = ctx.service.modules.root().join("share");
+            fs::create_dir_all(&share_dir)
+                .map_err(|error| WorldEditError::Io(error.to_string()))?;
+            let target = share_dir.join(format!("{name}.schem"));
+            fs::copy(&source, &target).map_err(|error| WorldEditError::Io(error.to_string()))?;
+            ctx.reply(format!(
+                "Shared schematic '{name}' to {} (local export; no upload service configured)",
+                target.display()
+            ));
+        }
         Some("delete") => {
             let name = rest
                 .first()
@@ -83,7 +124,7 @@ fn schem(ctx: &mut CommandContext<'_>) -> Result<()> {
         }
         _ => {
             return Err(WorldEditError::Usage(
-                "//schem <save|load|list|delete>".to_owned(),
+                "//schem <save|load|list|delete|formats|share>".to_owned(),
             ));
         }
     }

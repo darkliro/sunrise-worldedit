@@ -1,6 +1,6 @@
 //! History commands: undo, redo and clearing history.
 
-use crate::editor::{apply_history_entry, history_matches_world};
+use crate::editor::{apply_history_entry_mut, history_matches_world};
 use crate::error::{Result, WorldEditError};
 use crate::types::HistoryDirection;
 
@@ -51,7 +51,7 @@ fn undo_or_redo(ctx: &mut CommandContext<'_>, undo: bool) -> Result<()> {
         } else {
             ctx.service.sessions.history_mut(ctx.player).pop_redo()
         };
-        let Some(entry) = entry else { break };
+        let Some(mut entry) = entry else { break };
         if !history_matches_world(&entry, ctx.world) {
             return Err(WorldEditError::NotFound(format!(
                 "history entry from {}",
@@ -64,7 +64,7 @@ fn undo_or_redo(ctx: &mut CommandContext<'_>, undo: bool) -> Result<()> {
             HistoryDirection::Redo
         };
         let budget = ctx.service.engine.budget_per_tick;
-        blocks += apply_history_entry(ctx.world, &entry, direction, budget)?;
+        blocks += apply_history_entry_mut(ctx.world, &mut entry, direction, budget)?;
         if undo {
             ctx.service
                 .sessions

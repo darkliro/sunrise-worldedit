@@ -1,0 +1,65 @@
+name = "region_smooth_keeps_flat_ground"
+description = "//smooth averages a flat height map without changing it, and //update re-sends the chunks."
+world = "test:world"
+player_position = [0, 64, 0]
+air_min = [0, 64, 0]
+air_max = [2, 66, 2]
+
+[[blocks]]
+pos = [0, 64, 0]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [1, 64, 0]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [2, 64, 0]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [0, 64, 1]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [1, 64, 1]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [2, 64, 1]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [0, 64, 2]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [1, 64, 2]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [2, 64, 2]
+state = "minecraft:stone"
+
+[[steps]]
+run = "//pos1 0,64,0"
+
+[[steps]]
+run = "//pos2 2,66,2"
+
+[[steps]]
+run = "//smooth 1"
+messages = ["No blocks changed"]
+blocks_changed = 0
+
+[[steps]]
+run = "//update"
+messages = ["Updated 1 chunk(s)"]
+
+[[expect.blocks]]
+pos = [1, 64, 1]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [1, 65, 1]
+state = "minecraft:air"

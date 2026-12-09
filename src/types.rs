@@ -534,22 +534,44 @@ pub struct BlockChange {
     pub after: Option<StoredBlock>,
 }
 
+/// Which extra data a copy or cut captures beside blocks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CopyOptions {
+    pub entities: bool,
+    pub biomes: bool,
+}
+
 /// A group of changes recorded as one undo step.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HistoryEntry {
     pub label: String,
     pub world_id: WorldId,
     pub changes: Vec<BlockChange>,
+    pub entities: Vec<EntityChange>,
+    pub biomes: Vec<crate::model::biome::BiomeChange>,
 }
 
 impl HistoryEntry {
     pub fn len(&self) -> usize {
-        self.changes.len()
+        self.changes.len() + self.entities.len() + self.biomes.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.changes.is_empty()
+        self.changes.is_empty() && self.entities.is_empty() && self.biomes.is_empty()
     }
+}
+
+/// One entity mutation a job applied, replayed by undo/redo.
+#[derive(Clone, Debug, PartialEq)]
+pub enum EntityChange {
+    Removed {
+        id: EntityId,
+        snapshot: EntitySnapshot,
+    },
+    Spawned {
+        id: EntityId,
+        snapshot: EntitySnapshot,
+    },
 }
 
 /// Direction of a history replay.
@@ -778,6 +800,10 @@ pub struct Clipboard {
     /// The source selection, when the clipboard came from one.
     pub selection: Option<CuboidSelection>,
     pub transform: StateTransform,
+    /// Entities captured with the selection, anchored at [`Self::origin`].
+    pub entities: crate::model::entity::EntityClipboard,
+    /// The biome lattice captured with the selection, when `-b` was used.
+    pub biomes: Option<BiomeClipboard>,
 }
 
 impl Clipboard {
@@ -789,6 +815,8 @@ impl Clipboard {
             world_id: world_id.into(),
             selection: None,
             transform: StateTransform::default(),
+            entities: crate::model::entity::EntityClipboard::default(),
+            biomes: None,
         }
     }
 
@@ -805,6 +833,8 @@ impl Clipboard {
             world_id: world_id.into(),
             selection: None,
             transform: StateTransform::default(),
+            entities: crate::model::entity::EntityClipboard::default(),
+            biomes: None,
         }
     }
 
@@ -841,6 +871,10 @@ pub struct PasteOptions {
     pub source_mask: Option<BlockMask>,
     /// Skip structure-void blocks (WorldEdit's `-v`).
     pub skip_structure_void: bool,
+    /// Paste stored entities (WorldEdit's `-e`).
+    pub entities: bool,
+    /// Paste stored biomes (WorldEdit's `-b`).
+    pub biomes: bool,
 }
 
 impl Default for PasteOptions {
@@ -852,6 +886,8 @@ impl Default for PasteOptions {
             preview: false,
             source_mask: None,
             skip_structure_void: true,
+            entities: false,
+            biomes: false,
         }
     }
 }
@@ -931,12 +967,9 @@ impl BiomeId {
     }
 }
 
-/// A sparse biome clipboard: only cells that differ from the source need be
-/// stored, keyed by position relative to the clipboard origin.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct BiomeClipboard {
-    pub cells: BTreeMap<IVec3, BiomeId>,
-}
+/// A copied biome lattice: every cell of the copied region at block
+/// resolution, stored in a [`crate::model::biome::BiomeGrid`].
+pub type BiomeClipboard = crate::model::biome::BiomeGrid;
 
 /// A player position and look direction used by navigation and placement.
 #[derive(Clone, Copy, Debug, PartialEq)]

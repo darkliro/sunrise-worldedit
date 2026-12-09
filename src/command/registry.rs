@@ -126,10 +126,31 @@ impl Command for CommandSpec {
 }
 
 static REGISTRY: OnceLock<Vec<&'static dyn Command>> = OnceLock::new();
+static REGISTERED_PERMISSIONS: OnceLock<Vec<&'static str>> = OnceLock::new();
 
 /// Every registered command, in family order.
 pub fn commands() -> &'static [&'static dyn Command] {
     REGISTRY.get_or_init(super::specs)
+}
+
+/// Every permission node the command tree knows: command nodes plus
+/// [`crate::PERMISSIONS`], sorted and deduplicated.
+pub fn registered_permissions() -> &'static [&'static str] {
+    REGISTERED_PERMISSIONS.get_or_init(|| {
+        let mut nodes: Vec<&'static str> = commands()
+            .iter()
+            .map(|command| command.permission())
+            .chain(crate::PERMISSIONS.iter().copied())
+            .collect();
+        nodes.sort_unstable();
+        nodes.dedup();
+        nodes
+    })
+}
+
+/// Whether `node` names a registered command permission.
+pub fn is_known_permission(node: &str) -> bool {
+    registered_permissions().binary_search(&node).is_ok()
 }
 
 /// Find a command by its canonical name.
@@ -164,7 +185,7 @@ pub fn permission_for(command: &str) -> Option<&'static str> {
     if command == "/studio" {
         return Some("sunrise.worldedit.studio");
     }
-    find(command).map(|command| command.permission())
+    resolve(command).map(|command| command.permission())
 }
 
 /// The canonical spelling of a command: `//set`, `/module`, `/import`, `//schem`.
@@ -175,11 +196,18 @@ pub fn canonical_command(raw: &str) -> String {
     }
     if let Some(rest) = raw.strip_prefix('/') {
         let rest = rest.to_ascii_lowercase();
-        return if matches!(rest.as_str(), "module" | "import" | "studio") {
-            format!("/{rest}")
-        } else {
-            format!("//{rest}")
-        };
+        if matches!(rest.as_str(), "module" | "import" | "studio") {
+            return format!("/{rest}");
+        }
+        let double = format!("//{rest}");
+        if find(&double).is_some() {
+            return double;
+        }
+        let single = format!("/{rest}");
+        if find(&single).is_some() {
+            return single;
+        }
+        return double;
     }
     match raw.as_str() {
         "module" | "import" | "studio" => format!("/{raw}"),

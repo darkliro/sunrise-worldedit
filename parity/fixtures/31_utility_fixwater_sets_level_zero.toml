@@ -1,0 +1,27 @@
+name = "utility_fixwater_sets_level_zero"
+description = "//fixwater turns flowing water into a stationary source and leaves other blocks alone."
+world = "test:world"
+player_position = [0, 64, 0]
+air_min = [-1, 63, -1]
+air_max = [1, 65, 1]
+
+[[blocks]]
+pos = [0, 64, 0]
+state = "minecraft:water[level=3]"
+
+[[blocks]]
+pos = [1, 64, 0]
+state = "minecraft:stone"
+
+[[steps]]
+run = "//fixwater 1"
+messages = ["1 blocks changed"]
+blocks_changed = 1
+
+[[expect.blocks]]
+pos = [0, 64, 0]
+state = "minecraft:water[level=0]"
+
+[[expect.blocks]]
+pos = [1, 64, 0]
+state = "minecraft:stone"

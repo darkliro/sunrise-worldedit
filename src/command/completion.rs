@@ -9,7 +9,15 @@ use super::registry::{self, Permit};
 pub(crate) const SELECTION_SHAPES: &[&str] = &["cuboid", "sphere", "cylinder"];
 pub(crate) const FLIP_DIRECTIONS: &[&str] = &["north", "south", "east", "west", "up", "down"];
 pub(crate) const AXIS_DIRECTIONS: &[&str] = &["north", "south", "east", "west", "up", "down"];
-pub(crate) const SCHEM_SUBCOMMANDS: &[&str] = &["save", "load", "list", "delete"];
+pub(crate) const SCHEM_SUBCOMMANDS: &[&str] = &[
+    "save",
+    "load",
+    "list",
+    "delete",
+    "formats",
+    "listformats",
+    "share",
+];
 pub(crate) const MODULE_SUBCOMMANDS: &[&str] =
     &["new", "edit", "save", "exit", "paste", "list", "delete"];
 pub(crate) const IMPORT_SUBCOMMANDS: &[&str] = &["mount", "unmount", "clip"];

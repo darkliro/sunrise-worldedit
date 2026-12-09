@@ -1,0 +1,27 @@
+name = "generation_sphere_radius_one"
+description = "//sphere with radius 1 places the centre and six faces around the placement position."
+world = "test:world"
+player_position = [0, 64, 0]
+air_min = [-2, 62, -2]
+air_max = [2, 66, 2]
+
+[[steps]]
+run = "//sphere minecraft:stone 1"
+messages = ["7 blocks changed"]
+blocks_changed = 7
+
+[[expect.blocks]]
+pos = [0, 64, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [1, 64, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [0, 65, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [1, 65, 1]
+state = "minecraft:air"

@@ -1,9 +1,9 @@
 //! Clipboard commands: copy, cut, paste and transforms.
 
 use crate::error::{Result, WorldEditError};
-use crate::types::{CuboidSelection, FlipAxis, Rotation3};
+use crate::types::{CuboidSelection, FlipAxis, PasteOptions, Rotation3};
 
-use super::args::air_pattern;
+use super::args::parse_i32;
 use super::completion::{FLIP_DIRECTIONS, finish, push_prefix};
 use super::context::{CommandContext, CompletionContext};
 use super::flags::{parse_copy_flags, parse_paste_args};
@@ -27,7 +27,7 @@ pub static COMMANDS: &[CommandSpec] = &[
     CommandSpec::new(
         "//paste",
         &["/paste"],
-        &["//paste [-a] [-o] [-s] [-n] [-v] [-m <mask>]"],
+        &["//paste [-a] [-b] [-e] [-o] [-s] [-n] [-v] [-m <mask>]"],
         "sunrise.worldedit.paste",
         paste,
     ),
@@ -46,6 +46,21 @@ pub static COMMANDS: &[CommandSpec] = &[
         flip,
     )
     .with_completion(complete_flip),
+    CommandSpec::new(
+        "/clearclipboard",
+        &[],
+        &["/clearclipboard"],
+        "sunrise.worldedit.clearclipboard",
+        clearclipboard,
+    ),
+    CommandSpec::new(
+        "//revolve",
+        &[],
+        &["//revolve <copies> [-m <mask>] [-r] [-e] [-b]"],
+        "sunrise.worldedit.revolve",
+        revolve,
+    )
+    .with_completion(|ctx| complete_flags(ctx, &["-m", "-r", "-e", "-b"])),
 ];
 
 fn copy(ctx: &mut CommandContext<'_>) -> Result<()> {
@@ -57,7 +72,7 @@ fn cut(ctx: &mut CommandContext<'_>) -> Result<()> {
 }
 
 fn copy_or_cut(ctx: &mut CommandContext<'_>, copy: bool) -> Result<()> {
-    let notes = parse_copy_flags(ctx.args)?;
+    let options = parse_copy_flags(ctx.args)?;
     let selection = ctx.edit_selection(ctx.world.world_id())?;
     ctx.check_volume(&selection)?;
     let volume = selection.volume();
@@ -67,24 +82,27 @@ fn copy_or_cut(ctx: &mut CommandContext<'_>, copy: bool) -> Result<()> {
         .get(ctx.player)
         .copied()
         .unwrap_or_else(|| selection.min());
-    let clipboard = ctx
-        .service
-        .engine
-        .copy_with_origin(ctx.world, &selection, placement)?;
-    ctx.service
-        .sessions
-        .clipboards
-        .insert(ctx.player.to_owned(), clipboard);
     if copy {
+        let clipboard = ctx
+            .service
+            .engine
+            .copy_with_options(ctx.world, &selection, placement, options)?;
+        ctx.service
+            .sessions
+            .clipboards
+            .insert(ctx.player.to_owned(), clipboard);
         ctx.reply(format!("Copied {volume} blocks"));
     } else {
-        let air = air_pattern();
-        let job = ctx.service.engine.set(ctx.world, &selection, &air, "cut")?;
+        let (job, clipboard) = ctx
+            .service
+            .engine
+            .cut_with_options(ctx.world, &selection, placement, options, "cut")?;
+        ctx.service
+            .sessions
+            .clipboards
+            .insert(ctx.player.to_owned(), clipboard);
         ctx.queue_or_run(job, true)?;
         ctx.reply(format!("Cut {volume} blocks"));
-    }
-    if notes.entities || notes.biomes {
-        ctx.reply("entities/biomes are not copied by this engine");
     }
     Ok(())
 }
@@ -126,9 +144,6 @@ fn paste(ctx: &mut CommandContext<'_>) -> Result<()> {
             ctx.service.set_selection(ctx.player, selection);
         }
         ctx.queue_or_run(job, true)?;
-    }
-    if parsed.entities || parsed.biomes {
-        ctx.reply("entities/biomes are not pasted by this engine");
     }
     Ok(())
 }
@@ -209,10 +224,114 @@ fn flip_axis_for(direction: super::args::AxisDirection) -> FlipAxis {
     }
 }
 
+fn clearclipboard(ctx: &mut CommandContext<'_>) -> Result<()> {
+    if !ctx.args.is_empty() {
+        return Err(WorldEditError::Usage("/clearclipboard".to_owned()));
+    }
+    if ctx.service.sessions.clipboards.remove(ctx.player).is_some() {
+        ctx.reply("Clipboard cleared");
+    } else {
+        ctx.reply("No clipboard to clear");
+    }
+    Ok(())
+}
+
+fn revolve(ctx: &mut CommandContext<'_>) -> Result<()> {
+    let usage = "//revolve <copies> [-m <mask>] [-r] [-e] [-b]";
+    let mut copies = None;
+    let mut options = PasteOptions::default();
+    let mut rotate_source = false;
+    let mut index = 0;
+    while index < ctx.args.len() {
+        let arg = ctx.args[index].as_str();
+        match arg {
+            "-r" => rotate_source = true,
+            "-e" => options.entities = true,
+            "-b" => options.biomes = true,
+            "-m" => {
+                index += 1;
+                let mask = ctx
+                    .args
+                    .get(index)
+                    .ok_or_else(|| WorldEditError::Usage(usage.to_owned()))?;
+                options.source_mask = Some(crate::pattern::parse_mask(mask)?);
+            }
+            other if other.starts_with('-') && other.len() > 1 => {
+                return Err(WorldEditError::Usage(usage.to_owned()));
+            }
+            other => {
+                if copies.is_some() {
+                    return Err(WorldEditError::Usage(usage.to_owned()));
+                }
+                copies = Some(parse_i32(other, usage)?);
+            }
+        }
+        index += 1;
+    }
+    let copies = copies.ok_or_else(|| WorldEditError::Usage(usage.to_owned()))?;
+    if !(1..=4).contains(&copies) || 4 % copies != 0 {
+        return Err(WorldEditError::Usage(
+            "//revolve <copies> [-m <mask>] [-r] [-e] [-b] (copies divides 4; block rotations are quarter turns)"
+                .to_owned(),
+        ));
+    }
+    let clipboard = ctx
+        .service
+        .sessions
+        .clipboard(ctx.player)
+        .cloned()
+        .ok_or(WorldEditError::NoClipboard)?;
+    if options.entities {
+        let caps = ctx.world.capabilities();
+        caps.require("entities", caps.entities)?;
+    }
+    if options.biomes {
+        let caps = ctx.world.capabilities();
+        caps.require("biomes", caps.biomes)?;
+    }
+    let destination = clipboard.origin;
+    let step = 360 / copies;
+    for copy in 0..copies {
+        let mut rotated = clipboard.clone();
+        if copy > 0 {
+            let rotation = Rotation3::from_degrees(step * copy, 0, 0)
+                .expect("revolve steps stay on quarter turns");
+            ctx.service
+                .engine
+                .rotate_clipboard3(&mut rotated, rotation)?;
+        }
+        let (job, _) = ctx.service.engine.paste_with_selection(
+            ctx.world,
+            &rotated,
+            destination,
+            options.clone(),
+            "revolve",
+        )?;
+        ctx.queue_or_run(job, true)?;
+    }
+    if rotate_source {
+        let rotation =
+            Rotation3::from_degrees(step, 0, 0).expect("revolve steps stay on quarter turns");
+        if let Some(stored) = ctx.service.sessions.clipboards.get_mut(ctx.player) {
+            ctx.service.engine.rotate_clipboard3(stored, rotation)?;
+        }
+    }
+    ctx.reply(format!("Revolved clipboard {copies} time(s)"));
+    Ok(())
+}
+
 fn complete_flip(ctx: &CompletionContext<'_>) -> Vec<String> {
     let mut out = Vec::new();
     if ctx.arg_index == 0 {
         push_prefix(&mut out, FLIP_DIRECTIONS, ctx.current);
+    }
+    finish(out)
+}
+
+fn complete_flags(ctx: &CompletionContext<'_>, flags: &[&str]) -> Vec<String> {
+    let mut out = Vec::new();
+    if ctx.current.starts_with('-') {
+        push_prefix(&mut out, flags, ctx.current);
     }
     finish(out)
 }

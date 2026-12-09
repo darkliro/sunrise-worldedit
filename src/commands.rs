@@ -9,14 +9,15 @@ use std::path::Path;
 use glam::IVec3;
 
 use crate::anvil_import::{Clipper, SoloWorld};
+use crate::command::brush::BrushBinding;
 use crate::command::context::CommandContext;
-use crate::command::registry::{canonical_command, find, permission_for, unknown_command};
+use crate::command::registry::{canonical_command, permission_for, resolve, unknown_command};
 use crate::config::WorldEditConfig;
-use crate::editor::{EditEngine, EditJob};
-use crate::error::Result;
+use crate::editor::{EditEngine, EditJob, JobPhase};
+use crate::error::{Result, WorldEditError};
 use crate::modules::ModuleLibrary;
 use crate::studio::Studio;
-use crate::types::{CuboidSelection, SessionStore};
+use crate::types::{CuboidSelection, SessionStore, WorldId};
 use crate::visuals::SelectionVisualizer;
 use crate::wand::{ClickButton, WandAction, WandState};
 use crate::world::{MessageSink, ParticleSink, WorldEditWorld};
@@ -47,6 +48,8 @@ pub struct WorldEditService {
     pub facing: HashMap<String, f32>,
     /// Per-player wand state.
     pub wands: HashMap<String, WandState>,
+    /// The brush each player has bound to their tool.
+    pub brushes: HashMap<String, BrushBinding>,
     /// The item id `//wand` gives out.
     pub wand_item: String,
     /// Amount `//expand`/`//contract` use when no number is written.
@@ -61,6 +64,11 @@ pub struct WorldEditService {
     pub fast: bool,
     /// The dimension of the most recent selection, for wand clicks.
     last_world: String,
+    /// Chunk tickets held by jobs cancelled off-world, released when that world
+    /// next ticks.
+    pending_chunk_releases: Vec<(WorldId, Vec<(i32, i32)>)>,
+    /// Errors from queued jobs, drained by [`Self::take_job_errors`].
+    job_errors: Vec<(String, WorldEditError)>,
 }
 
 impl WorldEditService {
@@ -73,7 +81,9 @@ impl WorldEditService {
     }
 
     pub fn with_config(config: WorldEditConfig) -> Self {
-        let engine = EditEngine::with_limit(config.budget_per_tick, config.max_volume);
+        let mut engine = EditEngine::with_limit(config.budget_per_tick, config.max_volume);
+        engine.chunk_timeout_ticks =
+            config.chunk_load_timeout_ticks.clamp(1, u32::MAX as u64) as u32;
         let mut visuals = SelectionVisualizer::default();
         visuals.set_interval(config.particle_interval);
         Self {
@@ -87,6 +97,7 @@ impl WorldEditService {
             positions: HashMap::new(),
             facing: HashMap::new(),
             wands: HashMap::new(),
+            brushes: HashMap::new(),
             wand_item: config.wand_item.clone(),
             default_expand: config.default_expand,
             limit: config.max_volume,
@@ -94,6 +105,8 @@ impl WorldEditService {
             config,
             pending: VecDeque::new(),
             last_world: "minecraft:overworld".to_owned(),
+            pending_chunk_releases: Vec::new(),
+            job_errors: Vec::new(),
         }
     }
 
@@ -116,7 +129,7 @@ impl WorldEditService {
                 node.to_owned(),
             ));
         }
-        let command = find(&command).ok_or_else(|| unknown_command(&command))?;
+        let command = resolve(&command).ok_or_else(|| unknown_command(&command))?;
         let args = tokens;
         let mut response = CommandResponse::default();
         let mut ctx = CommandContext {
@@ -235,9 +248,81 @@ impl WorldEditService {
         self.visuals.remove(player);
         self.clippers.remove(player);
         self.wands.remove(player);
+        self.brushes.remove(player);
         self.positions.remove(player);
         self.facing.remove(player);
-        self.pending.retain(|edit| edit.player != player);
+        self.cancel_pending(player, None);
+    }
+
+    /// Like [`Self::on_disconnect`], but releases the player's held chunk
+    /// tickets on `world` right away; tickets for other worlds are queued for
+    /// the next tick of the world they belong to.
+    pub fn on_disconnect_with_world(&mut self, player: &str, world: &mut dyn WorldEditWorld) {
+        self.sessions.remove_player(player);
+        self.visuals.remove(player);
+        self.clippers.remove(player);
+        self.wands.remove(player);
+        self.brushes.remove(player);
+        self.positions.remove(player);
+        self.facing.remove(player);
+        self.cancel_pending(player, Some(world));
+        self.flush_chunk_releases(world);
+    }
+
+    /// Drain the errors of queued jobs that failed or timed out.
+    pub fn take_job_errors(&mut self) -> Vec<(String, WorldEditError)> {
+        std::mem::take(&mut self.job_errors)
+    }
+
+    /// Drop a player's queued edits and release the chunk tickets they hold.
+    ///
+    /// A ticket is released on `world` when it is the job's world; otherwise it
+    /// is deferred to the next tick of the owning world.
+    pub fn cancel_pending(&mut self, player: &str, mut world: Option<&mut dyn WorldEditWorld>) {
+        let mut kept = VecDeque::with_capacity(self.pending.len());
+        let mut removed = Vec::new();
+        while let Some(edit) = self.pending.pop_front() {
+            if edit.player == player {
+                removed.push(edit);
+            } else {
+                kept.push_back(edit);
+            }
+        }
+        self.pending = kept;
+
+        for edit in removed {
+            let JobPhase::WaitingForChunks { requested, .. } = &edit.job.phase else {
+                continue;
+            };
+            if requested.is_empty() {
+                continue;
+            }
+            let mut released = false;
+            if let Some(w) = world.as_deref_mut()
+                && w.world_id() == edit.job.history.world_id
+            {
+                w.release_chunks(requested);
+                released = true;
+            }
+            if !released {
+                self.pending_chunk_releases
+                    .push((edit.job.history.world_id.clone(), requested.clone()));
+            }
+        }
+    }
+
+    /// Release tickets held by cancelled jobs once their world ticks.
+    fn flush_chunk_releases(&mut self, world: &mut dyn WorldEditWorld) {
+        let world_id = world.world_id().to_owned();
+        let mut kept = Vec::with_capacity(self.pending_chunk_releases.len());
+        for (id, chunks) in std::mem::take(&mut self.pending_chunk_releases) {
+            if id == world_id {
+                world.release_chunks(&chunks);
+            } else {
+                kept.push((id, chunks));
+            }
+        }
+        self.pending_chunk_releases = kept;
     }
 
     pub fn tick(&mut self, tick: u64, sink: &mut dyn ParticleSink) {
@@ -253,6 +338,7 @@ impl WorldEditService {
         world: &mut dyn WorldEditWorld,
         sink: &mut dyn ParticleSink,
     ) -> usize {
+        self.flush_chunk_releases(world);
         let budget = self.engine.budget_per_tick.max(1);
         let mut queued = std::mem::take(&mut self.pending);
         let mut still_pending = VecDeque::with_capacity(queued.len());
@@ -262,7 +348,9 @@ impl WorldEditService {
             let done = self.engine.advance(world, &mut edit.job, budget);
             written += edit.job.applied.saturating_sub(before);
             if done {
-                if edit.record_history && !edit.job.history.is_empty() {
+                if let Some(error) = edit.job.error.take() {
+                    self.job_errors.push((edit.player, error));
+                } else if edit.record_history && !edit.job.history.is_empty() {
                     self.sessions
                         .history_mut(&edit.player)
                         .record(edit.job.history);
@@ -274,6 +362,34 @@ impl WorldEditService {
         self.pending = still_pending;
         self.tick(tick, sink);
         written
+    }
+
+    /// [`Self::tick_world`] plus a callback for every queued edit that failed
+    /// or timed out during the tick.
+    pub fn tick_world_reporting(
+        &mut self,
+        tick: u64,
+        world: &mut dyn WorldEditWorld,
+        sink: &mut dyn ParticleSink,
+        mut on_error: impl FnMut(&str, &WorldEditError),
+    ) -> usize {
+        let written = self.tick_world(tick, world, sink);
+        for (player, error) in self.take_job_errors() {
+            on_error(&player, &error);
+        }
+        written
+    }
+
+    /// Apply the player's bound brush at `pos`, the host entry point for a
+    /// tool click. Returns an error when no brush is bound.
+    pub fn apply_brush(
+        &mut self,
+        player: &str,
+        pos: IVec3,
+        world: &mut dyn WorldEditWorld,
+        out: &mut dyn MessageSink,
+    ) -> Result<CommandResponse> {
+        crate::command::brush::apply_bound(self, world, out, player, pos)
     }
 
     /// Command, module and mount completions for an in-progress input.

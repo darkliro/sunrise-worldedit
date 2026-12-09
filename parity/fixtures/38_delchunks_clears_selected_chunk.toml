@@ -1,0 +1,37 @@
+name = "delchunks_clears_selected_chunk"
+description = "/delchunks removes every stored block in the selected chunks only."
+world = "test:world"
+
+[[blocks]]
+pos = [0, 0, 0]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [2, 0, 0]
+state = "minecraft:stone"
+
+[[blocks]]
+pos = [20, 0, 0]
+state = "minecraft:stone"
+
+[[steps]]
+run = "//pos1 0,0,0"
+
+[[steps]]
+run = "//pos2 2,0,0"
+
+[[steps]]
+run = "/delchunks"
+messages = ["Deleted 1 chunk(s)"]
+
+[[expect.blocks]]
+pos = [0, 0, 0]
+state = "minecraft:air"
+
+[[expect.blocks]]
+pos = [2, 0, 0]
+state = "minecraft:air"
+
+[[expect.blocks]]
+pos = [20, 0, 0]
+state = "minecraft:stone"

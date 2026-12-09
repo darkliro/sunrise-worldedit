@@ -1,0 +1,27 @@
+name = "generation_cylinder_height_three"
+description = "//cyl radius 1 height 3 writes five cells on each of three layers."
+world = "test:world"
+player_position = [0, 64, 0]
+air_min = [-2, 63, -2]
+air_max = [2, 67, 2]
+
+[[steps]]
+run = "//cyl minecraft:stone 1 3"
+messages = ["15 blocks changed"]
+blocks_changed = 15
+
+[[expect.blocks]]
+pos = [0, 64, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [0, 66, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [0, 67, 0]
+state = "minecraft:air"
+
+[[expect.blocks]]
+pos = [1, 64, 1]
+state = "minecraft:air"

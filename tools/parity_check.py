@@ -334,9 +334,19 @@ def parse_rust_names(text: str) -> set[str]:
         names.update(re.findall(r'"([^"]+)"', block))
 
     # Common const style used by family modules: const NAME: &str = "//wand";
-    for match in re.findall(r'const\s+[A-Z0-9_]+\s*:\s*&str\s*=\s*"([^"]+)"', text):
-        names.add(match)
-    names = {name for name in names if name.strip().startswith("/")}
+    # Usage constants (`*_USAGE`) hold help text such as "//chunk [-c] [-s]",
+    # not command names, so they are not part of the registry.
+    for const_name, value in re.findall(
+        r'const\s+([A-Z0-9_]+)\s*:\s*&str\s*=\s*"([^"]+)"', text
+    ):
+        if const_name == "USAGE" or const_name.endswith("_USAGE"):
+            continue
+        names.add(value)
+    names = {
+        name
+        for name in names
+        if name.strip().startswith("/") and "[" not in name and "<" not in name
+    }
     return names
 
 

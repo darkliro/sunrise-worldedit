@@ -8,7 +8,7 @@ use glam::IVec3;
 
 use crate::commands::{PendingEdit, WorldEditService};
 use crate::config::WorldEditConfig;
-use crate::editor::EditJob;
+use crate::editor::{EditJob, JobPhase};
 use crate::error::{Result, WorldEditError};
 use crate::types::{CuboidSelection, SessionStore};
 use crate::world::{MessageSink, WorldEditWorld};
@@ -119,6 +119,25 @@ impl CommandContext<'_> {
 
     /// Run a job now, or queue it when it is larger than one tick's budget.
     pub fn queue_or_run(&mut self, mut job: EditJob, record_history: bool) -> Result<()> {
+        // A deferred job has no history yet, so it can never finish inside this
+        // call, even in fast mode: queue it and let the tick loop wait.
+        if let JobPhase::WaitingForChunks { missing, .. } = &job.phase {
+            let missing_count = missing.len();
+            let label = job.history.label.clone();
+            self.service.pending.push_back(PendingEdit {
+                player: self.player.to_owned(),
+                job,
+                record_history,
+                label,
+            });
+            self.reply(if missing_count == 1 {
+                "Queued edit (waiting for 1 chunk)".to_owned()
+            } else {
+                format!("Queued edit (waiting for {missing_count} chunks)")
+            });
+            return Ok(());
+        }
+
         let total = job.history.len();
         if self.service.fast || total <= self.service.engine.budget_per_tick {
             let changed = {
@@ -126,7 +145,7 @@ impl CommandContext<'_> {
                 service.engine.run(*world, &mut job)?;
                 job.applied
             };
-            if record_history && changed > 0 {
+            if record_history && !job.history.is_empty() {
                 self.service
                     .sessions
                     .history_mut(self.player)

@@ -1,17 +1,19 @@
 //! Chunk-grouped, budgeted block editing and clipboard transforms.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::fmt;
 use std::sync::Arc;
 
 use glam::IVec3;
 
 use crate::error::{Result, WorldEditError};
+use crate::model::biome::{BiomeFlip, BiomeGrid, BiomePasteOptions};
+use crate::model::entity::{EntityClipboard, entity_kind, entity_uuid, passenger_uuids};
 use crate::pattern::{mask_matches, parse_block_state, transform_module};
 use crate::types::{
-    BlockChange, BlockMask, BlockPattern, Clipboard, CuboidSelection, FlipAxis, HistoryDirection,
-    HistoryEntry, MaskContext, ModularBlock, Nbt, ParsedState, PasteOptions, Rotation, Rotation3,
-    StateTransform, StoredBlock,
+    BlockChange, BlockMask, BlockPattern, Clipboard, CopyOptions, CuboidSelection, EntityChange,
+    EntitySnapshot, FlipAxis, HistoryDirection, HistoryEntry, MaskContext, ModularBlock, Nbt,
+    ParsedState, PasteOptions, Rotation, Rotation3, StateTransform, StoredBlock,
 };
 use crate::world::{ChunkReadiness, WorldEditWorld, chunk_of, chunks_of};
 
@@ -92,6 +94,13 @@ pub struct EditJob {
     /// sees the job stop and a failed edit is never recorded as history; a host
     /// with a message sink should report this to the player.
     pub error: Option<WorldEditError>,
+    /// Entities to remove before any block is written (a `//cut -e`).
+    pub pre_entity_removals: Vec<EntitySnapshot>,
+    /// Entities to spawn once every block batch is written (a paste).
+    pub post_entity_spawns: Vec<EntitySnapshot>,
+    /// Biome lattice to write once every block batch is written, anchored at
+    /// the pasted region's minimum.
+    pub post_biomes: Option<(IVec3, BiomeGrid)>,
 }
 
 #[derive(Clone, Debug)]
@@ -427,22 +436,155 @@ impl EditEngine {
         make_job(label, world.world_id(), changes)
     }
 
-    /// Copy `selection` with an explicit paste anchor.
+    /// Fill positions accepted by `filter` with `pattern`; the filter sees the current block.
+    pub fn fill_where<F>(
+        &self,
+        world: &mut dyn WorldEditWorld,
+        selection: &CuboidSelection,
+        pattern: &BlockPattern,
+        label: &str,
+        filter: F,
+    ) -> Result<EditJob>
+    where
+        F: Fn(IVec3, Option<&StoredBlock>) -> Result<bool> + Send + Sync + 'static,
+    {
+        let filter: Arc<dyn Fn(IVec3, Option<&StoredBlock>) -> Result<bool> + Send + Sync> =
+            Arc::new(filter);
+        self.check_volume(selection)?;
+        ensure_world(world, selection)?;
+        ensure_pattern(pattern)?;
+        let chunks = chunks_of(selection);
+        let Some(missing) = request_chunks(world, &chunks)? else {
+            return self.build_fill_where(world, selection, pattern, label, &filter);
+        };
+        let engine = self.clone();
+        let selection = selection.clone();
+        let pattern = pattern.clone();
+        let build_label = label.to_owned();
+        Ok(pending_job(
+            label,
+            world.world_id(),
+            chunks,
+            missing,
+            move |world| {
+                engine.build_fill_where(world, &selection, &pattern, &build_label, &filter)
+            },
+        ))
+    }
+
+    fn build_fill_where(
+        &self,
+        world: &mut dyn WorldEditWorld,
+        selection: &CuboidSelection,
+        pattern: &BlockPattern,
+        label: &str,
+        filter: &Arc<dyn Fn(IVec3, Option<&StoredBlock>) -> Result<bool> + Send + Sync>,
+    ) -> Result<EditJob> {
+        let mut changes = Vec::new();
+        for pos in selection.iter() {
+            let before = world.stored_block(pos);
+            if !filter(pos, before.as_ref())? {
+                continue;
+            }
+            let Some(before) = before else {
+                continue;
+            };
+            let Some(state) = pick_state(pattern, pos) else {
+                continue;
+            };
+            changes.push(BlockChange {
+                pos,
+                before: Some(before),
+                after: Some(StoredBlock {
+                    state: state.canonical(),
+                    nbt: None,
+                }),
+            });
+        }
+        Ok(make_job(label, world.world_id(), changes))
+    }
+
+    /// Rewrite positions through `rewrite`, returning `None` to leave a cell unchanged.
+    pub fn rewrite_where<F>(
+        &self,
+        world: &mut dyn WorldEditWorld,
+        selection: &CuboidSelection,
+        label: &str,
+        rewrite: F,
+    ) -> Result<EditJob>
+    where
+        F: Fn(IVec3, Option<&StoredBlock>) -> Option<StoredBlock> + Send + Sync + 'static,
+    {
+        let rewrite: Arc<dyn Fn(IVec3, Option<&StoredBlock>) -> Option<StoredBlock> + Send + Sync> =
+            Arc::new(rewrite);
+        self.check_volume(selection)?;
+        ensure_world(world, selection)?;
+        let chunks = chunks_of(selection);
+        let Some(missing) = request_chunks(world, &chunks)? else {
+            return Ok(self.build_rewrite_where(world, selection, label, &rewrite));
+        };
+        let engine = self.clone();
+        let selection = selection.clone();
+        let build_label = label.to_owned();
+        Ok(pending_job(
+            label,
+            world.world_id(),
+            chunks,
+            missing,
+            move |world| Ok(engine.build_rewrite_where(world, &selection, &build_label, &rewrite)),
+        ))
+    }
+
+    fn build_rewrite_where(
+        &self,
+        world: &mut dyn WorldEditWorld,
+        selection: &CuboidSelection,
+        label: &str,
+        rewrite: &Arc<dyn Fn(IVec3, Option<&StoredBlock>) -> Option<StoredBlock> + Send + Sync>,
+    ) -> EditJob {
+        let mut changes = Vec::new();
+        for pos in selection.iter() {
+            let Some(before) = world.stored_block(pos) else {
+                continue;
+            };
+            let Some(after) = rewrite(pos, Some(&before)) else {
+                continue;
+            };
+            changes.push(BlockChange {
+                pos,
+                before: Some(before),
+                after: Some(after),
+            });
+        }
+        make_job(label, world.world_id(), changes)
+    }
+
+    /// Copy `selection`, optionally capturing entities and biomes.
     ///
     /// The clipboard's `origin` is `placement`; `source_min` keeps the world
     /// minimum of the copied region so the cell that was at `source_min` pastes
-    /// back at `placement`.
-    pub fn copy_with_origin(
+    /// back at `placement`. Entities are anchored at `placement` too, so the
+    /// rotate/flip pivot matches for blocks, entities and biomes.
+    pub fn copy_with_options(
         &self,
         world: &mut dyn WorldEditWorld,
         selection: &CuboidSelection,
         placement: IVec3,
+        options: CopyOptions,
     ) -> Result<Clipboard> {
         ensure_world(world, selection)?;
         if let Some(missing) = self.selection_ready(world, selection)? {
             // A copy cannot wait across ticks, so it reports the missing chunks
             // instead of silently copying them as air.
             return Err(WorldEditError::ChunkPending(missing));
+        }
+        if options.entities {
+            let caps = world.capabilities();
+            caps.require("entities", caps.entities)?;
+        }
+        if options.biomes {
+            let caps = world.capabilities();
+            caps.require("biomes", caps.biomes)?;
         }
         let min = selection.min();
         let size = selection.size();
@@ -476,6 +618,17 @@ impl EditEngine {
             .tags
             .insert("worldedit.world".to_owned(), world.world_id().to_owned());
 
+        let entities = if options.entities {
+            EntityClipboard::capture(world.entities_in(selection)?, placement, None)?
+        } else {
+            EntityClipboard::default()
+        };
+        let biomes = if options.biomes {
+            Some(BiomeGrid::capture(&*world, selection)?)
+        } else {
+            None
+        };
+
         Ok(Clipboard {
             block,
             origin: placement,
@@ -483,7 +636,19 @@ impl EditEngine {
             world_id: world.world_id().to_owned(),
             selection: Some(selection.clone()),
             transform: StateTransform::default(),
+            entities,
+            biomes,
         })
+    }
+
+    /// Copy `selection` with an explicit paste anchor and blocks only.
+    pub fn copy_with_origin(
+        &self,
+        world: &mut dyn WorldEditWorld,
+        selection: &CuboidSelection,
+        placement: IVec3,
+    ) -> Result<Clipboard> {
+        self.copy_with_options(world, selection, placement, CopyOptions::default())
     }
 
     pub fn copy(
@@ -494,21 +659,63 @@ impl EditEngine {
         self.copy_with_origin(world, selection, selection.min())
     }
 
+    /// Cut `selection`, optionally capturing entities and biomes and scheduling
+    /// the source entities for removal before the air fill runs.
+    pub fn cut_with_options(
+        &self,
+        world: &mut dyn WorldEditWorld,
+        selection: &CuboidSelection,
+        placement: IVec3,
+        options: CopyOptions,
+        label: &str,
+    ) -> Result<(EditJob, Clipboard)> {
+        let clipboard = self.copy_with_options(world, selection, placement, options)?;
+        let air = crate::command::args::air_pattern();
+        let mut job = self.set(world, selection, &air, label)?;
+        if options.entities {
+            let snapshots = world.entities_in(selection)?;
+            let mut nested = HashSet::new();
+            for snapshot in &snapshots {
+                nested.extend(passenger_uuids(&snapshot.nbt));
+            }
+            let mut seen = HashSet::new();
+            for snapshot in snapshots {
+                let Some(kind) = entity_kind(&snapshot.nbt) else {
+                    continue;
+                };
+                if kind == "player" || kind.ends_with(":player") {
+                    continue;
+                }
+                if snapshot.id.is_none() {
+                    continue;
+                }
+                if let Some(uuid) = entity_uuid(&snapshot.nbt)
+                    && (nested.contains(&uuid) || !seen.insert(uuid))
+                {
+                    continue;
+                }
+                job.pre_entity_removals.push(snapshot);
+            }
+            if !job.pre_entity_removals.is_empty() {
+                job.done = false;
+            }
+        }
+        Ok((job, clipboard))
+    }
+
     pub fn cut(
         &self,
         world: &mut dyn WorldEditWorld,
         selection: &CuboidSelection,
         label: &str,
     ) -> Result<(EditJob, Clipboard)> {
-        let clipboard = self.copy(world, selection)?;
-        let air = BlockPattern {
-            entries: vec![crate::types::WeightedState {
-                state: ParsedState::new("minecraft:air"),
-                weight: 1,
-            }],
-        };
-        let job = self.set(world, selection, &air, label)?;
-        Ok((job, clipboard))
+        self.cut_with_options(
+            world,
+            selection,
+            selection.min(),
+            CopyOptions::default(),
+            label,
+        )
     }
 
     /// Paste `clipboard` and return the job plus an optional pasted selection.
@@ -534,6 +741,15 @@ impl EditEngine {
         let bounds =
             CuboidSelection::new(world.world_id(), offset, offset + block.size - IVec3::ONE);
 
+        if options.entities {
+            let caps = world.capabilities();
+            caps.require("entities", caps.entities)?;
+        }
+        if options.biomes {
+            let caps = world.capabilities();
+            caps.require("biomes", caps.biomes)?;
+        }
+
         if options.preview {
             let targets = preview_targets(world, &block, offset, &options);
             let job = make_job(label, world.world_id(), Vec::new());
@@ -541,9 +757,24 @@ impl EditEngine {
             return Ok((job, selection));
         }
 
+        // Entities are anchored at the clipboard origin, so their paste target
+        // is `destination`; biomes are anchored at the pasted region minimum.
+        let post_entities = if options.entities && !clipboard.entities.is_empty() {
+            clipboard.entities.plan_paste(destination, None)?.entities
+        } else {
+            Vec::new()
+        };
+        let post_biomes = if options.biomes {
+            clipboard.biomes.clone().map(|grid| (offset, grid))
+        } else {
+            None
+        };
+
         let chunks = chunks_of(&bounds);
         let Some(missing) = request_chunks(world, &chunks)? else {
-            return self.build_paste(world, &block, offset, &options, label);
+            let (mut job, selection) = self.build_paste(world, &block, offset, &options, label)?;
+            attach_post_edit(&mut job, post_entities, post_biomes);
+            return Ok((job, selection));
         };
         // The pasted selection is computed from the clipboard alone; a preview
         // of the cells is exact and needs no chunk reads.
@@ -560,7 +791,9 @@ impl EditEngine {
         let build_label = label.to_owned();
         Ok((
             pending_job(label, world.world_id(), chunks, missing, move |world| {
-                let (job, _) = engine.build_paste(world, &block, offset, &options, &build_label)?;
+                let (mut job, _) =
+                    engine.build_paste(world, &block, offset, &options, &build_label)?;
+                attach_post_edit(&mut job, post_entities.clone(), post_biomes.clone());
                 Ok(job)
             }),
             selection,
@@ -938,6 +1171,10 @@ impl EditEngine {
         let pivot = clipboard.source_min - clipboard.origin;
         let new_pivot = crate::pattern::rotate_module_about(&mut clipboard.block, pivot, rotation)?;
         clipboard.source_min = clipboard.origin + new_pivot;
+        clipboard.entities.rotate(rotation);
+        if let Some(biomes) = clipboard.biomes.as_mut() {
+            *biomes = biomes.rotated(rotation);
+        }
         clipboard.transform = StateTransform::default();
         Ok(())
     }
@@ -952,6 +1189,18 @@ impl EditEngine {
         let pivot = clipboard.source_min - clipboard.origin;
         let new_pivot = crate::pattern::flip_module_about(&mut clipboard.block, pivot, axis)?;
         clipboard.source_min = clipboard.origin + new_pivot;
+        clipboard.entities.flip(axis);
+        // `FlipAxis` mirrors an axis through its named direction; `BiomeFlip`
+        // names the axis: NorthSouth mirrors X (East), EastWest mirrors Z
+        // (North), UpDown mirrors Y (Up).
+        let biome_flip = match axis {
+            FlipAxis::NorthSouth => BiomeFlip::East,
+            FlipAxis::EastWest => BiomeFlip::North,
+            FlipAxis::UpDown => BiomeFlip::Up,
+        };
+        if let Some(biomes) = clipboard.biomes.as_mut() {
+            *biomes = biomes.flipped(biome_flip);
+        }
         clipboard.transform = StateTransform::default();
         Ok(())
     }
@@ -985,6 +1234,24 @@ impl EditEngine {
         }
 
         let mut remaining = budget.max(1);
+
+        for snapshot in std::mem::take(&mut job.pre_entity_removals) {
+            let Some(id) = snapshot.id else {
+                continue;
+            };
+            match world.remove_entity(id) {
+                Ok(true) => job
+                    .history
+                    .entities
+                    .push(EntityChange::Removed { id, snapshot }),
+                Ok(false) => {}
+                Err(error) => {
+                    fail_job(job, error);
+                    return true;
+                }
+            }
+        }
+
         while remaining > 0 {
             let Some(mut batch) = job.batches.pop_front() else {
                 break;
@@ -998,10 +1265,7 @@ impl EditEngine {
                     // Report the first failure instead of dropping the write
                     // silently. The partial edit has no history entry, so undo
                     // can never replay changes that were never applied.
-                    job.error = Some(error);
-                    job.done = true;
-                    job.history.changes.clear();
-                    job.batches.clear();
+                    fail_job(job, error);
                     return true;
                 }
             }
@@ -1012,7 +1276,34 @@ impl EditEngine {
             }
         }
 
-        job.done = job.batches.is_empty();
+        if job.batches.is_empty() {
+            for snapshot in std::mem::take(&mut job.post_entity_spawns) {
+                match world.spawn_entity(&snapshot) {
+                    Ok(id) => job
+                        .history
+                        .entities
+                        .push(EntityChange::Spawned { id, snapshot }),
+                    Err(error) => {
+                        fail_job(job, error);
+                        return true;
+                    }
+                }
+            }
+            if let Some((target_min, grid)) = job.post_biomes.take() {
+                match BiomeGrid::paste(world, target_min, &grid, &BiomePasteOptions::default()) {
+                    Ok(result) => job.history.biomes.extend(result.changes),
+                    Err(error) => {
+                        fail_job(job, error);
+                        return true;
+                    }
+                }
+            }
+        }
+
+        job.done = job.batches.is_empty()
+            && job.pre_entity_removals.is_empty()
+            && job.post_entity_spawns.is_empty()
+            && job.post_biomes.is_none();
         job.done
     }
 
@@ -1042,13 +1333,16 @@ impl EditEngine {
                         job.batches = built.batches;
                         job.applied = built.applied;
                         job.done = built.done;
+                        // A cut may have queued its removals before the fill
+                        // job started waiting, so keep them across the build.
+                        job.pre_entity_removals.extend(built.pre_entity_removals);
+                        job.post_entity_spawns = built.post_entity_spawns;
+                        job.post_biomes = built.post_biomes;
                         job.phase = JobPhase::Ready;
                         job.error = None;
                     }
                     Err(error) => {
-                        job.error = Some(error);
-                        job.done = true;
-                        job.history.changes.clear();
+                        fail_job(job, error);
                         job.phase = JobPhase::Ready;
                     }
                 }
@@ -1058,9 +1352,7 @@ impl EditEngine {
                 waited = waited.saturating_add(1);
                 if waited >= self.chunk_timeout_ticks.max(1) {
                     world.release_chunks(&requested);
-                    job.error = Some(WorldEditError::ChunkTimeout { chunks: still });
-                    job.done = true;
-                    job.history.changes.clear();
+                    fail_job(job, WorldEditError::ChunkTimeout { chunks: still });
                     job.phase = JobPhase::Ready;
                     true
                 } else {
@@ -1076,9 +1368,7 @@ impl EditEngine {
             }
             ChunkReadiness::Failed(failed) => {
                 world.release_chunks(&requested);
-                job.error = Some(WorldEditError::ChunkUnavailable(failed));
-                job.done = true;
-                job.history.changes.clear();
+                fail_job(job, WorldEditError::ChunkUnavailable(failed));
                 job.phase = JobPhase::Ready;
                 true
             }
@@ -1293,6 +1583,8 @@ where
             label: label.to_owned(),
             world_id: world_id.to_owned(),
             changes: Vec::new(),
+            entities: Vec::new(),
+            biomes: Vec::new(),
         },
         applied: 0,
         batches: VecDeque::new(),
@@ -1304,6 +1596,23 @@ where
             build: Arc::new(build),
         },
         error: None,
+        pre_entity_removals: Vec::new(),
+        post_entity_spawns: Vec::new(),
+        post_biomes: None,
+    }
+}
+
+/// Attach deferred entity spawns and biome writes a paste must run after its
+/// block batches.
+fn attach_post_edit(
+    job: &mut EditJob,
+    entities: Vec<EntitySnapshot>,
+    biomes: Option<(IVec3, BiomeGrid)>,
+) {
+    job.post_entity_spawns = entities;
+    job.post_biomes = biomes;
+    if !job.post_entity_spawns.is_empty() || job.post_biomes.is_some() {
+        job.done = false;
     }
 }
 
@@ -1375,13 +1684,31 @@ fn make_job(label: &str, world_id: &str, changes: Vec<BlockChange>) -> EditJob {
             label: label.to_owned(),
             world_id: world_id.to_owned(),
             changes,
+            entities: Vec::new(),
+            biomes: Vec::new(),
         },
         applied: 0,
         batches,
         done,
         phase: JobPhase::Ready,
         error: None,
+        pre_entity_removals: Vec::new(),
+        post_entity_spawns: Vec::new(),
+        post_biomes: None,
     }
+}
+
+/// Stop a job on a failed write and drop every piece of history it collected.
+fn fail_job(job: &mut EditJob, error: WorldEditError) {
+    job.error = Some(error);
+    job.done = true;
+    job.history.changes.clear();
+    job.history.entities.clear();
+    job.history.biomes.clear();
+    job.batches.clear();
+    job.pre_entity_removals.clear();
+    job.post_entity_spawns.clear();
+    job.post_biomes = None;
 }
 
 /// Whether a history entry was recorded against the same world.
@@ -1420,6 +1747,62 @@ pub fn build_history_changes(
     make_job(&entry.label, &entry.world_id, changes)
 }
 
+/// Replay a history entry with an explicit per-call budget, updating the
+/// entity ids it stores so a redo removes what the undo spawned.
+///
+/// Undo removes pasted entities before replaying blocks, then restores blocks
+/// before spawning cut entities. Redo is the mirror image.
+pub fn apply_history_entry_mut(
+    world: &mut dyn WorldEditWorld,
+    entry: &mut HistoryEntry,
+    direction: HistoryDirection,
+    budget: usize,
+) -> Result<usize> {
+    if !history_matches_world(entry, world) {
+        return Ok(0);
+    }
+    match direction {
+        HistoryDirection::Undo => {
+            for change in &entry.entities {
+                if let EntityChange::Spawned { id, .. } = change {
+                    world.remove_entity(*id)?;
+                }
+            }
+            let mut job = build_history_changes(world, entry, direction);
+            EditEngine::new(budget).run(world, &mut job)?;
+            for change in &mut entry.entities {
+                if let EntityChange::Removed { id, snapshot } = change {
+                    *id = world.spawn_entity(snapshot)?;
+                }
+            }
+            for change in &entry.biomes {
+                if let Some(before) = &change.before {
+                    world.set_biome(change.pos, before)?;
+                }
+            }
+            Ok(job.applied)
+        }
+        HistoryDirection::Redo => {
+            for change in &entry.entities {
+                if let EntityChange::Removed { id, .. } = change {
+                    world.remove_entity(*id)?;
+                }
+            }
+            let mut job = build_history_changes(world, entry, direction);
+            EditEngine::new(budget).run(world, &mut job)?;
+            for change in &mut entry.entities {
+                if let EntityChange::Spawned { id, snapshot } = change {
+                    *id = world.spawn_entity(snapshot)?;
+                }
+            }
+            for change in &entry.biomes {
+                world.set_biome(change.pos, &change.after)?;
+            }
+            Ok(job.applied)
+        }
+    }
+}
+
 /// Replay a history entry with an explicit per-call budget.
 pub fn apply_history_entry(
     world: &mut dyn WorldEditWorld,
@@ -1427,8 +1810,6 @@ pub fn apply_history_entry(
     direction: HistoryDirection,
     budget: usize,
 ) -> Result<usize> {
-    let mut job = build_history_changes(world, entry, direction);
-    let engine = EditEngine::new(budget);
-    engine.run(world, &mut job)?;
-    Ok(job.applied)
+    let mut entry = entry.clone();
+    apply_history_entry_mut(world, &mut entry, direction, budget)
 }

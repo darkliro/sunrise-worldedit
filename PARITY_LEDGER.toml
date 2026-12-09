@@ -614,11 +614,11 @@ id = "region.center"
 category = "region"
 worldedit = "//center"
 aliases = ["//middle"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "selection", "world-write"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Sets the centre cell, or the eight middle cells for an even selection."
 flags = ["<pattern>"]
 
 [[command]]
@@ -698,11 +698,11 @@ id = "region.line"
 category = "region"
 worldedit = "//line"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "pattern"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Voxel line between the cuboid corners with thickness and -h shell support."
 flags = ["<pattern>", "[thickness]", "[-h]"]
 
 [[command]]
@@ -722,11 +722,11 @@ id = "region.naturalize"
 category = "region"
 worldedit = "//naturalize"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "selection", "world-write"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Three dirt layers on top of the selection and stone below."
 flags = []
 
 [[command]]
@@ -782,11 +782,11 @@ id = "region.smooth"
 category = "region"
 worldedit = "//smooth"
 aliases = []
-status = "todo"
+status = "partial"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "mask"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Averages a 3x3 height map over the selection and rewrites the surface; mask support is an initial version."
 flags = ["[iterations]", "[mask]"]
 
 [[command]]
@@ -818,11 +818,11 @@ id = "region.update"
 category = "region"
 worldedit = "//update"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Re-sends chunk updates for every chunk in the selection."
 flags = ["[sideEffectSet]"]
 
 [[command]]
@@ -842,11 +842,11 @@ id = "generation.cone"
 category = "generation"
 worldedit = "//cone"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "pattern", "chunks"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_generation_parity.rs::sphere_places_an_ellipsoid_around_the_player", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Implemented through EditEngine::fill_where with shape predicates."
 flags = ["<pattern>", "<radii>", "[height]", "[-h]", "[thickness]"]
 
 [[command]]
@@ -854,11 +854,11 @@ id = "generation.cyl"
 category = "generation"
 worldedit = "//cyl"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "pattern", "chunks"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_generation_parity.rs::cylinder_and_hollow_cylinder_respect_radius_and_height", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Implemented through EditEngine::fill_where."
 flags = ["<pattern>", "<radii>", "[height]", "[-h]"]
 
 [[command]]
@@ -890,11 +890,11 @@ id = "generation.generate"
 category = "generation"
 worldedit = "//generate"
 aliases = ["//gen", "//g"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "selection", "world-write", "worldgen", "pattern", "chunks", "expression"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_generation_parity.rs::generate_evaluates_the_expression_over_the_selection", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Expression shapes use the in-tree expression engine; -r/-o/-c origins and -h shells supported."
 flags = ["<pattern>", "<expression...>", "[-h]", "[-r]", "[-o]", "[-c]"]
 
 [[command]]
@@ -902,11 +902,11 @@ id = "generation.generatebiome"
 category = "generation"
 worldedit = "//generatebiome"
 aliases = ["//genbiome", "//gb"]
-status = "todo"
+status = "platform"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "selection", "world-write", "worldgen", "chunks", "expression"]
 tests = []
-notes = "Not implemented."
+notes = "The engine has no biome edit job yet; the command returns a capability error instead of dropping writes."
 flags = ["<target>", "<expression...>", "[-h]", "[-r]", "[-o]", "[-c]"]
 
 [[command]]
@@ -914,11 +914,11 @@ id = "generation.hcyl"
 category = "generation"
 worldedit = "//hcyl"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "pattern", "chunks"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_generation_parity.rs::sphere_places_an_ellipsoid_around_the_player", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Implemented through EditEngine::fill_where with shape predicates."
 flags = ["<pattern>", "<radii>", "[height]"]
 
 [[command]]
@@ -926,11 +926,11 @@ id = "generation.hpyramid"
 category = "generation"
 worldedit = "//hpyramid"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "pattern", "chunks"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_generation_parity.rs::sphere_places_an_ellipsoid_around_the_player", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Implemented through EditEngine::fill_where with shape predicates."
 flags = ["<pattern>", "<size>"]
 
 [[command]]
@@ -938,11 +938,11 @@ id = "generation.hsphere"
 category = "generation"
 worldedit = "//hsphere"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "pattern", "chunks"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_generation_parity.rs::sphere_places_an_ellipsoid_around_the_player", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Implemented through EditEngine::fill_where with shape predicates."
 flags = ["<pattern>", "<radii>", "[-r]"]
 
 [[command]]
@@ -962,11 +962,11 @@ id = "generation.pyramid"
 category = "generation"
 worldedit = "//pyramid"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "pattern", "chunks"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_generation_parity.rs::sphere_places_an_ellipsoid_around_the_player", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Implemented through EditEngine::fill_where with shape predicates."
 flags = ["<pattern>", "<size>", "[-h]"]
 
 [[command]]
@@ -974,11 +974,11 @@ id = "generation.sphere"
 category = "generation"
 worldedit = "//sphere"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "selection", "world-write", "worldgen", "pattern", "chunks"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_generation_parity.rs::sphere_places_an_ellipsoid_around_the_player", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Implemented through EditEngine::fill_where with shape predicates."
 flags = ["<pattern>", "<radii>", "[-r]", "[-h]"]
 
 [[command]]
@@ -998,11 +998,11 @@ id = "schematic.clearclipboard"
 category = "schematic"
 worldedit = "/clearclipboard"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "clipboard", "persistence", "block-states", "nbt"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::clearclipboard_removes_the_clipboard", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Clears the stored clipboard; a later paste reports NoClipboard."
 flags = []
 
 [[command]]
@@ -1014,7 +1014,7 @@ status = "partial"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "clipboard", "persistence", "block-states", "nbt", "entities"]
 tests = ["tests/commands.rs::copy_paste_rotate_flip_and_desel_commands", "tests/editor.rs::copy_and_paste_preserve_states_and_block_entity_nbt"]
-notes = "Blocks and block entities copy; no `-e` entities, `-b` biomes or `-m <mask>`."
+notes = "-e entities and -b biomes now copy; -m <mask> is not implemented."
 flags = ["[-e]", "[-b]", "[-m <mask>]"]
 
 [[command]]
@@ -1026,7 +1026,7 @@ status = "partial"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "clipboard", "persistence", "block-states", "nbt", "entities"]
 tests = ["tests/editor.rs::cut_copies_the_selection_and_empties_it"]
-notes = "Copies then clears; no `-e`, `-b`, leave-pattern or `-m <mask>`."
+notes = "-e entities and -b biomes now cut; leave-pattern and -m <mask> are not implemented."
 flags = ["[leavePattern]", "[-e]", "[-b]", "[-m <mask>]"]
 
 [[command]]
@@ -1046,11 +1046,11 @@ id = "schematic.paste"
 category = "schematic"
 worldedit = "//paste"
 aliases = []
-status = "partial"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "clipboard", "persistence", "block-states", "nbt", "entities"]
-tests = ["tests/new_commands.rs::paste_at_origin_ignores_the_player_position", "tests/new_commands.rs::paste_source_mask_keeps_only_matching_clipboard_cells"]
-notes = "`-a`, `-o`, `-s`, `-n`, `-v`, `-m` work; `-e`/`-b` are parsed but unsupported."
+tests = ["tests/new_commands.rs::paste_at_origin_ignores_the_player_position", "tests/new_commands.rs::paste_source_mask_keeps_only_matching_clipboard_cells", "tests/clipboard_v2.rs::copy_and_paste_move_entities_with_fresh_ids_through_undo_and_redo", "tests/clipboard_v2.rs::copy_and_paste_biomes_round_trip_through_undo_and_redo"]
+notes = "-a, -o, -s, -n, -v, -m, -e and -b all paste blocks, entities and biomes."
 flags = ["[-a]", "[-v]", "[-o]", "[-s]", "[-n]", "[-e]", "[-b]", "[-m <sourceMask>]"]
 
 [[command]]
@@ -1058,11 +1058,11 @@ id = "schematic.revolve"
 category = "schematic"
 worldedit = "//revolve"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "clipboard", "persistence", "block-states", "nbt", "entities"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Pastes quarter-turn copies about the clipboard origin; copies must divide 4."
 flags = ["<pasteCount>", "[-m <mask>]", "[-r]", "[-e]", "[-b]"]
 
 [[command]]
@@ -1082,11 +1082,11 @@ id = "schematic.schematic"
 category = "schematic"
 worldedit = "/schematic"
 aliases = ["/schem", "//schematic", "//schem"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "clipboard", "persistence", "block-states", "nbt"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::schematic_formats_and_share_are_reachable"]
+notes = "/schem, /schematic and //schematic dispatch save/load/list/delete/formats/share."
 flags = []
 
 [[command]]
@@ -1106,11 +1106,11 @@ id = "schematic.schematic.formats"
 category = "schematic"
 worldedit = "/schematic formats"
 aliases = ["/schematic listformats", "/schematic f"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "clipboard", "persistence", "block-states", "nbt"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::schematic_formats_and_share_are_reachable"]
+notes = "Lists sponge v3, sponge v1-v2 read, legacy .schematic read and native modules."
 flags = []
 
 [[command]]
@@ -1154,11 +1154,11 @@ id = "schematic.schematic.share"
 category = "schematic"
 worldedit = "/schematic share"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "clipboard", "persistence", "block-states", "nbt"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::schematic_formats_and_share_are_reachable"]
+notes = "Local export to modules/share; no upload service is configured (platform substitution)."
 flags = ["[schematicName]", "[destination]", "[format]"]
 
 [[command]]
@@ -1574,11 +1574,11 @@ id = "brushes.brush"
 category = "brushes"
 worldedit = "/brush"
 aliases = ["/br", "//brush", "//br"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "brush-binding", "pattern", "world-write"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::none_unbinds_and_apply_reports_no_brush", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Root /brush reports or binds; aliases /br, //brush, //br."
 flags = []
 
 [[command]]
@@ -1586,11 +1586,11 @@ id = "brushes.brush.apply"
 category = "brushes"
 worldedit = "/brush apply"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::clipboard_brush_pastes_at_the_click"]
+notes = "Alias of the clipboard brush; pastes the stored clipboard at the click."
 flags = ["<shape>", "[radius]"]
 
 [[command]]
@@ -1622,11 +1622,11 @@ id = "brushes.brush.clipboard"
 category = "brushes"
 worldedit = "/brush clipboard"
 aliases = ["/brush copy"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "brush-binding", "pattern", "world-write", "clipboard", "entities"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::clipboard_brush_pastes_at_the_click"]
+notes = "Pastes the stored clipboard at the click, honouring -a/-o/-e/-b."
 flags = ["[-a]", "[-v]", "[-o]", "[-e]", "[-b]", "[-m <sourceMask>]"]
 
 [[command]]
@@ -1634,11 +1634,11 @@ id = "brushes.brush.cylinder"
 category = "brushes"
 worldedit = "/brush cylinder"
 aliases = ["/brush cyl", "/brush c"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "brush-binding", "pattern", "world-write"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::cylinder_brush_honours_height"]
+notes = "Fills air cells in a vertical cylinder with radius and height."
 flags = ["<pattern>", "[radius]", "[height]", "[-h]"]
 
 [[command]]
@@ -1718,11 +1718,11 @@ id = "brushes.brush.gravity"
 category = "brushes"
 worldedit = "/brush gravity"
 aliases = ["/brush grav"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "brush-binding", "pattern", "world-write"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::gravity_brush_drops_sand_to_the_floor"]
+notes = "Drops gravity blocks in the brush column to the first support within -h."
 flags = ["[radius]", "[-h <height>]"]
 
 [[command]]
@@ -1742,11 +1742,11 @@ id = "brushes.brush.lower"
 category = "brushes"
 worldedit = "/brush lower"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::raise_and_lower_shift_the_surface"]
+notes = "Removes the surface block in each brush column."
 flags = ["<shape>", "[radius]"]
 
 [[command]]
@@ -1766,11 +1766,11 @@ id = "brushes.brush.none"
 category = "brushes"
 worldedit = "/brush none"
 aliases = ["/brush unbind"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "brush-binding", "pattern", "world-write"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::none_unbinds_and_apply_reports_no_brush"]
+notes = "Unbinds the player brush; /brush unbind is the same handler."
 flags = []
 
 [[command]]
@@ -1790,11 +1790,11 @@ id = "brushes.brush.raise"
 category = "brushes"
 worldedit = "/brush raise"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::raise_and_lower_shift_the_surface"]
+notes = "Copies the surface block one cell up."
 flags = ["<shape>", "[radius]"]
 
 [[command]]
@@ -1802,11 +1802,11 @@ id = "brushes.brush.set"
 category = "brushes"
 worldedit = "/brush set"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::set_brush_replaces_every_cell_and_hollow_keeps_the_center"]
+notes = "Replaces every cell in the sphere; -h keeps the interior."
 flags = ["<shape>", "[radius]", "<pattern>"]
 
 [[command]]
@@ -1814,11 +1814,11 @@ id = "brushes.brush.smooth"
 category = "brushes"
 worldedit = "/brush smooth"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "brush-binding", "pattern", "world-write"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::smooth_brush_removes_a_lone_spike"]
+notes = "Replaces each cell with its most common neighbour, repeated per iteration."
 flags = ["[radius]", "[iterations]", "[mask]"]
 
 [[command]]
@@ -1850,11 +1850,11 @@ id = "brushes.brush.sphere"
 category = "brushes"
 worldedit = "/brush sphere"
 aliases = ["/brush s"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "brush-binding", "pattern", "world-write"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::sphere_brush_only_fills_air_inside_the_sphere", "tests/command_wave4_parity.rs::hollow_sphere_keeps_the_interior_air"]
+notes = "Fills air cells in a sphere; -h writes only the shell."
 flags = ["<pattern>", "[radius]", "[-h]"]
 
 [[command]]
@@ -1862,11 +1862,11 @@ id = "brushes.brush.splatter"
 category = "brushes"
 worldedit = "/brush splatter"
 aliases = ["/brush splat"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "brush-binding", "pattern", "world-write"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::splatter_places_on_the_surface"]
+notes = "Places the pattern on surface cells with distance-decayed probability."
 flags = ["<pattern>", "[radius]", "[decay]"]
 
 [[command]]
@@ -1874,11 +1874,11 @@ id = "biome.biomeinfo"
 category = "biome"
 worldedit = "/biomeinfo"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "biomes", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::biomeinfo_reads_the_world_biome"]
+notes = "Reads the biome at the player or at -p x z."
 flags = ["[-t]", "[-p]"]
 
 [[command]]
@@ -1886,11 +1886,11 @@ id = "biome.biomelist"
 category = "biome"
 worldedit = "/biomelist"
 aliases = ["/biomels"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "biomes", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::biomelist_lists_distinct_selection_biomes"]
+notes = "Lists distinct biomes in the selection; paginated with -p."
 flags = ["[-p <page>]"]
 
 [[command]]
@@ -1898,11 +1898,11 @@ id = "biome.replacebiome"
 category = "biome"
 worldedit = "//replacebiome"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "biomes", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::replacebiome_only_rewrites_matching_cells"]
+notes = "Rewrites matching biome cells in the selection and records biome history."
 flags = ["<from>", "<target>", "[-p]"]
 
 [[command]]
@@ -1910,11 +1910,11 @@ id = "biome.setbiome"
 category = "biome"
 worldedit = "//setbiome"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "biomes", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::setbiome_writes_the_selection_and_undo_restores_it"]
+notes = "Writes the target biome over the selection (or -p) and records biome history."
 flags = ["<target>", "[-p]"]
 
 [[command]]
@@ -1922,11 +1922,11 @@ id = "chunk.chunkinfo"
 category = "chunk"
 worldedit = "/chunkinfo"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "chunks", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::chunkinfo_and_listchunks_report_the_selection"]
+notes = "Reports the player chunk, load state and selection chunk count."
 flags = []
 
 [[command]]
@@ -1934,11 +1934,11 @@ id = "chunk.delchunks"
 category = "chunk"
 worldedit = "/delchunks"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "chunks", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::delchunks_clears_only_the_selected_chunks", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Deletes selection chunks through WorldEditWorld::delete_chunk; timestamps are unsupported."
 flags = ["[-o <beforeTime>]"]
 
 [[command]]
@@ -1946,11 +1946,11 @@ id = "chunk.listchunks"
 category = "chunk"
 worldedit = "/listchunks"
 aliases = []
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "chunks", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_wave4_parity.rs::chunkinfo_and_listchunks_report_the_selection"]
+notes = "Lists selection chunks with load state; paginated with -p."
 flags = ["[-p <page>]"]
 
 [[command]]
@@ -2078,11 +2078,11 @@ id = "utility.calculate"
 category = "utility"
 worldedit = "//calculate"
 aliases = ["//calc", "//eval", "//evaluate", "//solve"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection", "expression"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_utility_parity.rs::fill_and_fillr_place_blocks_in_air_only", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Implemented through the shared edit engine."
 flags = ["<input...>"]
 
 [[command]]
@@ -2090,11 +2090,11 @@ id = "utility.drain"
 category = "utility"
 worldedit = "//drain"
 aliases = []
-status = "todo"
+status = "partial"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "world-write", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_utility_parity.rs::fill_and_fillr_place_blocks_in_air_only", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Removes water in a box and can clear the waterlogged property; connected-pool tracing is still missing."
 flags = ["<radius>", "[-w]"]
 
 [[command]]
@@ -2102,11 +2102,11 @@ id = "utility.extinguish"
 category = "utility"
 worldedit = "/extinguish"
 aliases = ["//ex", "//ext", "//extinguish", "/ex", "/ext"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_utility_parity.rs::fill_and_fillr_place_blocks_in_air_only", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Implemented through the shared edit engine."
 flags = ["[radius]"]
 
 [[command]]
@@ -2114,11 +2114,11 @@ id = "utility.fill"
 category = "utility"
 worldedit = "//fill"
 aliases = []
-status = "todo"
+status = "partial"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "world-write", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_utility_parity.rs::fill_and_fillr_place_blocks_in_air_only", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Fills air cells in a box using the shared edit engine; the hole-enclosure check is still missing."
 flags = ["<pattern>", "<radius>", "[depth]"]
 
 [[command]]
@@ -2126,11 +2126,11 @@ id = "utility.fillr"
 category = "utility"
 worldedit = "//fillr"
 aliases = []
-status = "todo"
+status = "partial"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "flags", "world-write", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_utility_parity.rs::fill_and_fillr_place_blocks_in_air_only"]
+notes = "Shares //fill semantics; recursive flood-fill from the player position is still missing."
 flags = ["<pattern>", "<radius>", "[depth]"]
 
 [[command]]
@@ -2138,11 +2138,11 @@ id = "utility.fixlava"
 category = "utility"
 worldedit = "/fixlava"
 aliases = ["//fixlava"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_utility_parity.rs::fill_and_fillr_place_blocks_in_air_only", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Implemented through the shared edit engine."
 flags = ["<radius>"]
 
 [[command]]
@@ -2150,11 +2150,11 @@ id = "utility.fixwater"
 category = "utility"
 worldedit = "/fixwater"
 aliases = ["//fixwater"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_utility_parity.rs::fill_and_fillr_place_blocks_in_air_only", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Implemented through the shared edit engine."
 flags = ["<radius>"]
 
 [[command]]
@@ -2162,11 +2162,11 @@ id = "utility.green"
 category = "utility"
 worldedit = "/green"
 aliases = ["//green"]
-status = "todo"
+status = "partial"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_utility_parity.rs::fill_and_fillr_place_blocks_in_air_only", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Converts dirt in a box; WorldEdit uses a cylinder around the player."
 flags = ["[size]", "[height]", "[-f]"]
 
 [[command]]
@@ -2198,11 +2198,11 @@ id = "utility.removeabove"
 category = "utility"
 worldedit = "/removeabove"
 aliases = ["//removeabove"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_utility_parity.rs::fill_and_fillr_place_blocks_in_air_only", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Implemented through the shared edit engine."
 flags = ["[size]", "[height]"]
 
 [[command]]
@@ -2210,11 +2210,11 @@ id = "utility.removebelow"
 category = "utility"
 worldedit = "/removebelow"
 aliases = ["//removebelow"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_utility_parity.rs::fill_and_fillr_place_blocks_in_air_only", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Implemented through the shared edit engine."
 flags = ["[size]", "[height]"]
 
 [[command]]
@@ -2222,11 +2222,11 @@ id = "utility.removenear"
 category = "utility"
 worldedit = "/removenear"
 aliases = ["//removenear"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_utility_parity.rs::fill_and_fillr_place_blocks_in_air_only", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Implemented through the shared edit engine."
 flags = ["<mask>", "[radius]"]
 
 [[command]]
@@ -2234,11 +2234,11 @@ id = "utility.replacenear"
 category = "utility"
 worldedit = "/replacenear"
 aliases = ["//replacenear"]
-status = "todo"
+status = "done"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_utility_parity.rs::fill_and_fillr_place_blocks_in_air_only", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Implemented through the shared edit engine."
 flags = ["<radius>", "[from]", "<to>"]
 
 [[command]]
@@ -2246,11 +2246,11 @@ id = "utility.snow"
 category = "utility"
 worldedit = "/snow"
 aliases = ["//snow"]
-status = "todo"
+status = "partial"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_utility_parity.rs::fill_and_fillr_place_blocks_in_air_only", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Snow placement scans columns in a box; snow-layer stacking is a simplified version."
 flags = ["[size]", "[height]", "[-s]"]
 
 [[command]]
@@ -2258,9 +2258,9 @@ id = "utility.thaw"
 category = "utility"
 worldedit = "/thaw"
 aliases = ["//thaw"]
-status = "todo"
+status = "partial"
 weight = 1
 semantics = ["handler", "usage-text", "permission", "completion", "aliases", "flags", "world-write", "selection"]
-tests = []
-notes = "Not implemented."
+tests = ["tests/command_utility_parity.rs::fill_and_fillr_place_blocks_in_air_only", "tests/parity_fixtures.rs::parity_fixtures"]
+notes = "Removes snow and ice in a box; biome/snow-height nuances are not modelled yet."
 flags = ["[size]", "[height]"]

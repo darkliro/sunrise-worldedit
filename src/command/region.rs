@@ -1,6 +1,13 @@
 //! Region commands: selection shaping and block edits over a region.
 
+use std::collections::{HashMap, HashSet};
+
+use glam::IVec3;
+
 use crate::error::{Result, WorldEditError};
+use crate::pattern::{mask_matches, parse_block_state, parse_mask, parse_pattern};
+use crate::types::StoredBlock;
+use crate::world::chunks_of;
 
 use super::args::{
     ExpandTarget, contract_selection, expand_selection, parse_expand, parse_hollow_args, parse_i32,
@@ -115,6 +122,42 @@ pub static COMMANDS: &[CommandSpec] = &[
         move_selection,
     )
     .with_completion(complete_move),
+    CommandSpec::new(
+        "//center",
+        &["/center", "//middle", "/middle"],
+        &["//center <pattern>"],
+        "sunrise.worldedit.region.center",
+        center,
+    ),
+    CommandSpec::new(
+        "//line",
+        &["/line"],
+        &["//line [-h] <pattern> [thickness]"],
+        "sunrise.worldedit.region.line",
+        line,
+    )
+    .with_completion(complete_line),
+    CommandSpec::new(
+        "//naturalize",
+        &["/naturalize"],
+        &["//naturalize"],
+        "sunrise.worldedit.region.naturalize",
+        naturalize,
+    ),
+    CommandSpec::new(
+        "//smooth",
+        &["/smooth"],
+        &["//smooth [iterations] [mask]"],
+        "sunrise.worldedit.region.smooth",
+        smooth,
+    ),
+    CommandSpec::new(
+        "//update",
+        &["/update"],
+        &["//update [sideEffectSet]"],
+        "sunrise.worldedit.update",
+        update,
+    ),
 ];
 
 fn shift(ctx: &mut CommandContext<'_>) -> Result<()> {
@@ -397,6 +440,252 @@ fn move_selection(ctx: &mut CommandContext<'_>) -> Result<()> {
     ctx.service.set_selection(ctx.player, resulting);
     ctx.queue_or_run(job, true)?;
     Ok(())
+}
+
+fn center(ctx: &mut CommandContext<'_>) -> Result<()> {
+    let pattern = pattern_argument(ctx.args, "//center <pattern>")?;
+    let selection = ctx.edit_selection(ctx.world.world_id())?;
+    ctx.check_volume(&selection)?;
+    let (min, max) = (selection.min(), selection.max());
+    let xs = center_axis(min.x, max.x);
+    let ys = center_axis(min.y, max.y);
+    let zs = center_axis(min.z, max.z);
+    let filter = move |pos: IVec3, _: Option<&StoredBlock>| {
+        Ok(xs.contains(&pos.x) && ys.contains(&pos.y) && zs.contains(&pos.z))
+    };
+    let job = ctx
+        .service
+        .engine
+        .fill_where(ctx.world, &selection, &pattern, "center", filter)?;
+    ctx.queue_or_run(job, true)
+}
+
+fn center_axis(min: i32, max: i32) -> Vec<i32> {
+    let size = max - min + 1;
+    if size % 2 == 1 {
+        vec![min + size / 2]
+    } else {
+        vec![min + size / 2 - 1, min + size / 2]
+    }
+}
+
+fn line(ctx: &mut CommandContext<'_>) -> Result<()> {
+    let usage = "//line [-h] <pattern> [thickness]";
+    let mut hollow = false;
+    let mut positional = Vec::new();
+    for arg in ctx.args {
+        if arg == "-h" {
+            hollow = true;
+        } else if arg.starts_with('-') && arg.len() > 1 {
+            return Err(WorldEditError::Usage(usage.to_owned()));
+        } else {
+            positional.push(arg.as_str());
+        }
+    }
+    if positional.is_empty() || positional.len() > 2 {
+        return Err(WorldEditError::Usage(usage.to_owned()));
+    }
+    let pattern = parse_pattern(positional[0])?;
+    let thickness = match positional.get(1) {
+        Some(raw) => parse_i32(raw, usage)?,
+        None => 1,
+    };
+    if thickness < 1 {
+        return Err(WorldEditError::Usage(usage.to_owned()));
+    }
+    let selection = ctx.edit_selection(ctx.world.world_id())?;
+    require_cuboid(&selection, "//line")?;
+    ctx.check_volume(&selection)?;
+
+    let (start, end) = (selection.pos1, selection.pos2);
+    let delta = end - start;
+    let steps = delta.x.abs().max(delta.y.abs()).max(delta.z.abs()).max(1) * 4;
+    let radius = (thickness - 1) / 2;
+    let mut targets = HashSet::new();
+    for step in 0..=steps {
+        let t = step as f64 / steps as f64;
+        let point = IVec3::new(
+            (start.x as f64 + delta.x as f64 * t).round() as i32,
+            (start.y as f64 + delta.y as f64 * t).round() as i32,
+            (start.z as f64 + delta.z as f64 * t).round() as i32,
+        );
+        for dx in -radius..=radius {
+            for dy in -radius..=radius {
+                for dz in -radius..=radius {
+                    if hollow
+                        && thickness > 1
+                        && dx.abs() < radius.max(1)
+                        && dy.abs() < radius.max(1)
+                        && dz.abs() < radius.max(1)
+                    {
+                        continue;
+                    }
+                    targets.insert(point + IVec3::new(dx, dy, dz));
+                }
+            }
+        }
+    }
+    let job =
+        ctx.service
+            .engine
+            .fill_where(ctx.world, &selection, &pattern, "line", move |pos, _| {
+                Ok(targets.contains(&pos))
+            })?;
+    ctx.queue_or_run(job, true)
+}
+
+fn naturalize(ctx: &mut CommandContext<'_>) -> Result<()> {
+    let selection = ctx.edit_selection(ctx.world.world_id())?;
+    ctx.check_volume(&selection)?;
+    let max_y = selection.max().y;
+    let job =
+        ctx.service
+            .engine
+            .rewrite_where(ctx.world, &selection, "naturalize", move |pos, _| {
+                let state = if max_y - pos.y < 3 {
+                    "minecraft:dirt"
+                } else {
+                    "minecraft:stone"
+                };
+                Some(StoredBlock {
+                    state: state.to_owned(),
+                    nbt: None,
+                })
+            })?;
+    ctx.queue_or_run(job, true)
+}
+
+fn smooth(ctx: &mut CommandContext<'_>) -> Result<()> {
+    let usage = "//smooth [iterations] [mask]";
+    let mut iterations = 1;
+    let mut index = 0;
+    if let Some(raw) = ctx.args.first()
+        && let Ok(value) = raw.parse::<i32>()
+    {
+        if value < 1 {
+            return Err(WorldEditError::Usage(usage.to_owned()));
+        }
+        iterations = value.min(100);
+        index = 1;
+    }
+    let mask = match ctx.args.get(index) {
+        Some(raw) => Some(parse_mask(raw)?),
+        None => None,
+    };
+    if ctx.args.len() > index + 1 {
+        return Err(WorldEditError::Usage(usage.to_owned()));
+    }
+
+    let selection = ctx.edit_selection(ctx.world.world_id())?;
+    ctx.check_volume(&selection)?;
+    let chunks = chunks_of(&selection);
+    match ctx.world.ensure_chunks(&chunks) {
+        crate::world::ChunkReadiness::Ready => {}
+        crate::world::ChunkReadiness::Pending(missing) => {
+            return Err(WorldEditError::ChunkPending(missing));
+        }
+        crate::world::ChunkReadiness::Failed(failed) => {
+            return Err(WorldEditError::ChunkUnavailable(failed));
+        }
+    }
+
+    let (min, max) = (selection.min(), selection.max());
+    let mut heights: HashMap<(i32, i32), i32> = HashMap::new();
+    let mut tops: HashMap<(i32, i32), StoredBlock> = HashMap::new();
+    for z in min.z..=max.z {
+        for x in min.x..=max.x {
+            let mut found = None;
+            for y in (min.y..=max.y).rev() {
+                let pos = IVec3::new(x, y, z);
+                let Some(before) = ctx.world.stored_block(pos) else {
+                    continue;
+                };
+                let Ok(parsed) = parse_block_state(&before.state) else {
+                    continue;
+                };
+                if parsed.is_air() {
+                    continue;
+                }
+                if mask
+                    .as_ref()
+                    .is_some_and(|mask| !mask_matches(mask, &parsed))
+                {
+                    continue;
+                }
+                found = Some((y, before));
+                break;
+            }
+            if let Some((y, before)) = found {
+                heights.insert((x, z), y);
+                tops.insert((x, z), before);
+            }
+        }
+    }
+
+    for _ in 0..iterations {
+        let mut next = HashMap::with_capacity(heights.len());
+        for &(x, z) in heights.keys() {
+            let mut total = 0i64;
+            let mut count = 0i64;
+            for dz in -1..=1 {
+                for dx in -1..=1 {
+                    if let Some(neighbour) = heights.get(&(x + dx, z + dz)) {
+                        total += i64::from(*neighbour);
+                        count += 1;
+                    }
+                }
+            }
+            next.insert((x, z), (total / count.max(1)) as i32);
+        }
+        heights = next;
+    }
+
+    let targets = heights;
+    let tops = tops;
+    let job =
+        ctx.service
+            .engine
+            .rewrite_where(ctx.world, &selection, "smooth", move |pos, before| {
+                let &target = targets.get(&(pos.x, pos.z))?;
+                let current_air = before
+                    .and_then(|before| parse_block_state(&before.state).ok())
+                    .is_none_or(|state| state.is_air());
+                if pos.y > target {
+                    return (!current_air).then(|| StoredBlock {
+                        state: "minecraft:air".to_owned(),
+                        nbt: None,
+                    });
+                }
+                if pos.y == target {
+                    return tops.get(&(pos.x, pos.z)).cloned();
+                }
+                if current_air {
+                    return Some(StoredBlock {
+                        state: "minecraft:stone".to_owned(),
+                        nbt: None,
+                    });
+                }
+                None
+            })?;
+    ctx.queue_or_run(job, true)
+}
+
+fn update(ctx: &mut CommandContext<'_>) -> Result<()> {
+    let selection = ctx.edit_selection(ctx.world.world_id())?;
+    let chunks = chunks_of(&selection);
+    for chunk in &chunks {
+        ctx.world.notify_chunk(*chunk, &[]);
+    }
+    ctx.reply(format!("Updated {} chunk(s)", chunks.len()));
+    Ok(())
+}
+
+fn complete_line(ctx: &CompletionContext<'_>) -> Vec<String> {
+    let mut out = Vec::new();
+    if ctx.arg_index == 0 {
+        super::completion::push_prefix(&mut out, &["-h"], ctx.current);
+    }
+    finish(out)
 }
 
 fn complete_expand(ctx: &CompletionContext<'_>) -> Vec<String> {

@@ -8,8 +8,9 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
+use crate::command::registry::is_known_permission;
 use crate::error::{Result, WorldEditError};
-use crate::world::PlatformCapabilities;
+use crate::world::{PermissionCheck, PlatformCapabilities};
 
 const DEFAULT_SNAPSHOT_LIMIT: usize = 64;
 const DEFAULT_CHUNK_LOAD_TIMEOUT_TICKS: u64 = 200;
@@ -215,6 +216,30 @@ impl WorldEditConfig {
             .any(|pattern| wildcard_match(&normalize_block_name(pattern), &state))
     }
 
+    /// A permission checker backed by this configuration.
+    pub fn permit(&self) -> ConfigPermit<'_> {
+        ConfigPermit::new(self)
+    }
+
+    /// Whether `player` may use the command permission `node`.
+    ///
+    /// Unknown nodes are always rejected, even under a `*` grant, so a typo in
+    /// a command's node cannot silently widen access. Grants are read from the
+    /// player's list and the `*` list; a grant matches on `*`, on the exact
+    /// node, or on a `prefix.*` wildcard.
+    pub fn permission_allowed(&self, player: &str, node: &str) -> bool {
+        if !is_known_permission(node) {
+            return false;
+        }
+        [player, "*"].iter().any(|key| {
+            self.permissions.get(*key).is_some_and(|grants| {
+                grants
+                    .iter()
+                    .any(|grant| permission_grant_matches(grant.trim(), node))
+            })
+        })
+    }
+
     /// Clamp values that have no meaningful zero or out-of-range form.
     fn validate(&mut self) {
         self.history_limit = self.history_limit.max(1);
@@ -234,6 +259,38 @@ impl WorldEditConfig {
             self.default_selector = default_selector();
         }
     }
+}
+
+/// Permission checker backed by [`WorldEditConfig::permissions`] and validated
+/// against the command registry.
+#[derive(Clone, Copy, Debug)]
+pub struct ConfigPermit<'a> {
+    config: &'a WorldEditConfig,
+}
+
+impl<'a> ConfigPermit<'a> {
+    pub fn new(config: &'a WorldEditConfig) -> Self {
+        Self { config }
+    }
+}
+
+impl PermissionCheck for ConfigPermit<'_> {
+    fn allowed(&self, player: &str, node: &str) -> bool {
+        self.config.permission_allowed(player, node)
+    }
+}
+
+impl PermissionCheck for WorldEditConfig {
+    fn allowed(&self, player: &str, node: &str) -> bool {
+        self.permission_allowed(player, node)
+    }
+}
+
+/// Whether one configured grant covers a permission node.
+fn permission_grant_matches(grant: &str, node: &str) -> bool {
+    grant == "*"
+        || grant == node
+        || (grant.ends_with(".*") && node.starts_with(&grant[..grant.len() - 1]))
 }
 
 /// Canonical form used for block-id comparisons: lowercase, no `[...]`

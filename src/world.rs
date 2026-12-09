@@ -225,6 +225,17 @@ pub trait WorldEditWorld: MaskContext {
         Err(WorldEditError::CapabilityUnavailable("entities".to_owned()))
     }
 
+    /// Delete one chunk's stored data. Returns the number of blocks removed.
+    ///
+    /// Hosts without a chunk-deletion API keep the default and report
+    /// [`WorldEditError::CapabilityUnavailable`]; a live world regenerates the
+    /// column after deleting it.
+    fn delete_chunk(&mut self, _chunk: (i32, i32)) -> Result<usize> {
+        Err(WorldEditError::CapabilityUnavailable(
+            "chunk deletion".to_owned(),
+        ))
+    }
+
     /// The biome at a block position.
     fn biome_at(&self, _pos: IVec3) -> Option<BiomeId> {
         None
@@ -467,6 +478,24 @@ impl WorldEditWorld for MemoryWorld {
 
     fn spawn_entity(&mut self, snapshot: &EntitySnapshot) -> Result<EntityId> {
         Ok(self.put_entity(snapshot.clone()))
+    }
+
+    fn delete_chunk(&mut self, chunk: (i32, i32)) -> Result<usize> {
+        let mut removed = 0;
+        self.blocks.retain(|pos, _| {
+            if chunk_of(*pos) == chunk {
+                removed += 1;
+                false
+            } else {
+                true
+            }
+        });
+        self.biomes.retain(|pos, _| chunk_of(*pos) != chunk);
+        self.entities.retain(|_, entity| {
+            let pos = entity.pos.floor().as_ivec3();
+            chunk_of(pos) != chunk
+        });
+        Ok(removed)
     }
 
     fn biome_at(&self, pos: IVec3) -> Option<BiomeId> {

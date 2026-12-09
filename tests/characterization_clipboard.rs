@@ -148,13 +148,15 @@ fn copy_entity_and_biome_flags_are_accepted_and_reported_once() {
     let mut world = MemoryWorld::new(common::WORLD);
     select(&mut service, IVec3::ZERO, IVec3::ZERO);
     common::fill_air(&mut world, &common::selection(IVec3::ZERO, IVec3::ZERO));
+    world.put_biome(IVec3::ZERO, "minecraft:plains");
 
     assert_eq!(
         exec_ok(&mut service, &mut world, "//copy -e -b").messages,
-        vec![
-            "Copied 1 blocks",
-            "entities/biomes are not copied by this engine",
-        ]
+        vec!["Copied 1 blocks"]
+    );
+    assert!(
+        read_clipboard(&service).biomes.is_some(),
+        "//copy -b stores a dense biome lattice"
     );
     match exec(&mut service, &mut world, "//copy -z") {
         Err(WorldEditError::Usage(message)) => {
@@ -173,11 +175,7 @@ fn cut_entity_flag_appends_the_same_note() {
 
     assert_eq!(
         exec_ok(&mut service, &mut world, "//cut -e").messages,
-        vec![
-            "No blocks changed",
-            "Cut 1 blocks",
-            "entities/biomes are not copied by this engine",
-        ],
+        vec!["No blocks changed", "Cut 1 blocks"],
         "cutting an air cell reports no change but still installs the clipboard"
     );
 }
@@ -364,7 +362,10 @@ fn paste_rejects_missing_mask_or_unknown_flags() {
 
     match exec(&mut service, &mut world, "//paste -m") {
         Err(WorldEditError::Usage(message)) => {
-            assert_eq!(message, "//paste [-a] [-o] [-s] [-n] [-v] [-m <mask>]");
+            assert_eq!(
+                message,
+                "//paste [-a] [-b] [-e] [-o] [-s] [-n] [-v] [-m <mask>]"
+            );
         }
         other => panic!("expected a usage error, got {other:?}"),
     }
@@ -372,7 +373,7 @@ fn paste_rejects_missing_mask_or_unknown_flags() {
         Err(WorldEditError::Usage(message)) => {
             assert_eq!(
                 message,
-                "unknown //paste argument '-q'; usage: //paste [-a] [-o] [-s] [-n] [-v] [-m <mask>]"
+                "unknown //paste argument '-q'; usage: //paste [-a] [-b] [-e] [-o] [-s] [-n] [-v] [-m <mask>]"
             );
         }
         other => panic!("expected a usage error, got {other:?}"),
@@ -670,7 +671,7 @@ fn schematic_subcommands_report_usage_and_empty_or_missing_names() {
         vec!["No schematics"]
     );
     for (command, usage) in [
-        ("//schem", "//schem <save|load|list|delete>"),
+        ("//schem", "//schem <save|load|list|delete|formats|share>"),
         ("//schem save", "//schem save <name>"),
         ("//schem load", "//schem load <name>"),
         ("//schem delete", "//schem delete <name>"),

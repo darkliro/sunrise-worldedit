@@ -1,0 +1,33 @@
+name = "region_line_between_corners"
+description = "//line draws the straight voxel line between the two cuboid corners."
+world = "test:world"
+player_position = [0, 64, 0]
+air_min = [0, 64, 0]
+air_max = [4, 65, 0]
+
+[[steps]]
+run = "//pos1 0,64,0"
+
+[[steps]]
+run = "//pos2 4,64,0"
+
+[[steps]]
+run = "//line minecraft:gold_block"
+messages = ["5 blocks changed"]
+blocks_changed = 5
+
+[[expect.blocks]]
+pos = [0, 64, 0]
+state = "minecraft:gold_block"
+
+[[expect.blocks]]
+pos = [2, 64, 0]
+state = "minecraft:gold_block"
+
+[[expect.blocks]]
+pos = [4, 64, 0]
+state = "minecraft:gold_block"
+
+[[expect.blocks]]
+pos = [2, 65, 0]
+state = "minecraft:air"

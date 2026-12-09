@@ -1,0 +1,28 @@
+name = "clearclipboard_removes_the_clipboard"
+description = "/clearclipboard drops the stored clipboard so a later paste fails."
+world = "test:world"
+
+[[blocks]]
+pos = [0, 0, 0]
+state = "minecraft:stone"
+
+[[steps]]
+run = "//pos1 0,0,0"
+
+[[steps]]
+run = "//pos2 0,0,0"
+
+[[steps]]
+run = "//copy"
+messages = ["Copied 1 blocks"]
+
+[[steps]]
+run = "/clearclipboard"
+messages = ["Clipboard cleared"]
+
+[[steps]]
+run = "//paste"
+error = "copy a selection"
+
+[expect]
+messages = ["Clipboard cleared"]

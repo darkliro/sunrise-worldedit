@@ -1,0 +1,21 @@
+name = "brush_bind_and_unbind"
+description = "/brush stores a sphere brush and /brush none unbinds it."
+world = "test:world"
+player_position = [0, 0, 0]
+air_min = [0, 0, 0]
+air_max = [1, 1, 1]
+
+[[steps]]
+run = "/brush sphere minecraft:stone 3"
+messages = ["Sphere brush (radius 3) bound"]
+
+[[steps]]
+run = "/brush"
+messages = ["Current brush: Sphere brush (radius 3)"]
+
+[[steps]]
+run = "/brush none"
+messages = ["Brush unbound"]
+
+[expect]
+messages = ["Sphere brush (radius 3) bound", "Brush unbound"]

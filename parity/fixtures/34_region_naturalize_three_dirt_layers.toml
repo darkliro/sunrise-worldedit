@@ -1,0 +1,33 @@
+name = "region_naturalize_three_dirt_layers"
+description = "//naturalize puts dirt on the top three selection layers and stone below."
+world = "test:world"
+player_position = [0, 64, 0]
+air_min = [0, 64, 0]
+air_max = [0, 68, 0]
+
+[[steps]]
+run = "//pos1 0,64,0"
+
+[[steps]]
+run = "//pos2 0,68,0"
+
+[[steps]]
+run = "//naturalize"
+messages = ["5 blocks changed"]
+blocks_changed = 5
+
+[[expect.blocks]]
+pos = [0, 68, 0]
+state = "minecraft:dirt"
+
+[[expect.blocks]]
+pos = [0, 66, 0]
+state = "minecraft:dirt"
+
+[[expect.blocks]]
+pos = [0, 65, 0]
+state = "minecraft:stone"
+
+[[expect.blocks]]
+pos = [0, 64, 0]
+state = "minecraft:stone"
