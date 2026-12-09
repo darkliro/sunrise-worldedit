@@ -40,6 +40,7 @@ pub(crate) fn parse_hv_amount(args: &[String], command: &str) -> Result<(bool, b
     Ok((horizontal, vertical, amount))
 }
 
+#[allow(dead_code)]
 pub(crate) fn parse_stack_args(args: &[String]) -> Result<(bool, i32, AxisDirection)> {
     let usage = "//stack [-a] <count> [direction]";
     let mut ignore_air = false;
@@ -67,6 +68,7 @@ pub(crate) fn parse_stack_args(args: &[String]) -> Result<(bool, i32, AxisDirect
     Ok((ignore_air, count, direction))
 }
 
+#[allow(dead_code)]
 pub(crate) fn parse_move_args(
     args: &[String],
 ) -> Result<(bool, i32, AxisDirection, Option<crate::types::BlockPattern>)> {
@@ -108,6 +110,7 @@ pub(crate) fn parse_move_args(
     Ok((ignore_air, count, direction, leave))
 }
 
+#[allow(dead_code)]
 pub(crate) fn parse_copy_flags(args: &[String]) -> Result<CopyOptions> {
     let mut options = CopyOptions::default();
     for arg in args {

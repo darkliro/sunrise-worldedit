@@ -1,13 +1,13 @@
-//! Utility commands: terrain holes, fluids, near-player edits and calculation.
+//! Utility commands: terrain holes, fluids, near-player edits, entities and calculation.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use glam::IVec3;
 
 use crate::error::{Result, WorldEditError};
 use crate::model::expression::eval_str;
 use crate::pattern::{mask_matches, parse_block_state, parse_mask, parse_pattern};
-use crate::types::{CuboidSelection, StoredBlock};
+use crate::types::{ButcherFlags, CuboidSelection, StoredBlock};
 use crate::world::{ChunkReadiness, chunks_of};
 
 use super::args::{air_pattern, parse_i32};
@@ -107,6 +107,20 @@ pub static COMMANDS: &[CommandSpec] = &[
         extinguish,
     ),
     CommandSpec::new(
+        "/butcher",
+        &["//butcher"],
+        &["/butcher [radius] [-p] [-n] [-g] [-a] [-b] [-t] [-f] [-r] [-w]"],
+        "sunrise.worldedit.butcher",
+        butcher,
+    ),
+    CommandSpec::new(
+        "/remove",
+        &["/rem", "/rement", "//remove", "//rem", "//rement"],
+        &["/remove <remover> <radius>"],
+        "sunrise.worldedit.remove",
+        remove_entities_cmd,
+    ),
+    CommandSpec::new(
         "//calculate",
         &["//calc", "//eval", "//evaluate", "//solve"],
         &["//calculate <input...>"],
@@ -138,21 +152,55 @@ fn parse_radius(raw: Option<&str>, usage: &str, default: i32) -> Result<i32> {
     Ok(value)
 }
 
+fn parse_optional_f32_radius(raw: &str, usage: &str) -> Result<Option<f32>> {
+    let value = raw
+        .parse::<f32>()
+        .map_err(|_| WorldEditError::Usage(usage.to_owned()))?;
+    if !value.is_finite() {
+        return Err(WorldEditError::Usage(usage.to_owned()));
+    }
+    if value < 0.0 {
+        Ok(None)
+    } else {
+        Ok(Some(value))
+    }
+}
+
+fn in_cylinder(center: IVec3, pos: IVec3, radius: i32) -> bool {
+    let dx = i64::from(pos.x - center.x);
+    let dz = i64::from(pos.z - center.z);
+    let r = i64::from(radius);
+    dx * dx + dz * dz <= r * r
+}
+
 fn is_air(before: Option<&StoredBlock>) -> bool {
     before
         .and_then(|before| parse_block_state(&before.state).ok())
         .is_none_or(|state| state.is_air())
 }
 
+fn is_world_air(ctx: &CommandContext<'_>, pos: IVec3) -> bool {
+    ctx.world.block_state(pos).is_none_or(|state| {
+        parse_block_state(&state)
+            .map(|parsed| parsed.is_air())
+            .unwrap_or(false)
+    })
+}
+
 fn fill(ctx: &mut CommandContext<'_>) -> Result<()> {
-    fill_impl(ctx, "//fill <pattern> <radius> [depth]", "fill")
+    fill_impl(ctx, "//fill <pattern> <radius> [depth]", "fill", false)
 }
 
 fn fillr(ctx: &mut CommandContext<'_>) -> Result<()> {
-    fill_impl(ctx, "//fillr <pattern> <radius> [depth]", "fillr")
+    fill_impl(ctx, "//fillr <pattern> <radius> [depth]", "fillr", true)
 }
 
-fn fill_impl(ctx: &mut CommandContext<'_>, usage: &str, label: &str) -> Result<()> {
+fn fill_impl(
+    ctx: &mut CommandContext<'_>,
+    usage: &str,
+    label: &str,
+    recursive: bool,
+) -> Result<()> {
     if ctx.args.len() < 2 || ctx.args.len() > 3 {
         return Err(WorldEditError::Usage(usage.to_owned()));
     }
@@ -160,19 +208,75 @@ fn fill_impl(ctx: &mut CommandContext<'_>, usage: &str, label: &str) -> Result<(
     let radius = parse_radius(ctx.args.get(1).map(String::as_str), usage, 0)?;
     let depth = parse_radius(ctx.args.get(2).map(String::as_str), usage, 1)?;
     let center = placement(ctx, usage)?;
-    let selection = box_selection(
-        ctx,
-        IVec3::new(center.x - radius, center.y - depth + 1, center.z - radius),
-        IVec3::new(center.x + radius, center.y, center.z + radius),
-    );
+    let min = IVec3::new(center.x - radius, center.y - depth + 1, center.z - radius);
+    let max = IVec3::new(center.x + radius, center.y, center.z + radius);
+    let selection = box_selection(ctx, min, max);
     ctx.check_volume(&selection)?;
-    let job =
-        ctx.service
-            .engine
-            .fill_where(ctx.world, &selection, &pattern, label, |_, before| {
-                Ok(is_air(before))
-            })?;
+    ensure_loaded(ctx, &selection)?;
+
+    let in_bounds = |p: IVec3| {
+        p.x >= min.x && p.x <= max.x && p.y >= min.y && p.y <= max.y && p.z >= min.z && p.z <= max.z
+    };
+    let mut visited: HashSet<IVec3> = HashSet::new();
+    let mut queue: VecDeque<IVec3> = VecDeque::new();
+    if is_world_air(ctx, center) {
+        visited.insert(center);
+        queue.push_back(center);
+    } else {
+        for offset in [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z, IVec3::NEG_Y] {
+            let n = center + offset;
+            if in_bounds(n) && is_world_air(ctx, n) && visited.insert(n) {
+                queue.push_back(n);
+            }
+        }
+    }
+
+    let dirs: &[IVec3] = if recursive {
+        &[
+            IVec3::X,
+            IVec3::NEG_X,
+            IVec3::Z,
+            IVec3::NEG_Z,
+            IVec3::NEG_Y,
+            IVec3::Y,
+        ]
+    } else {
+        &[IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z, IVec3::NEG_Y]
+    };
+
+    while let Some(pos) = queue.pop_front() {
+        for &offset in dirs {
+            let next = pos + offset;
+            if in_bounds(next) && !visited.contains(&next) && is_world_air(ctx, next) {
+                visited.insert(next);
+                queue.push_back(next);
+            }
+        }
+    }
+
+    let job = ctx.service.engine.fill_where(
+        ctx.world,
+        &selection,
+        &pattern,
+        label,
+        move |pos, before| Ok(visited.contains(&pos) && is_air(before)),
+    )?;
     ctx.queue_or_run(job, true)
+}
+
+fn is_drainable(ctx: &CommandContext<'_>, pos: IVec3, waterlog: bool) -> bool {
+    let Some(state) = ctx.world.block_state(pos) else {
+        return false;
+    };
+    let Ok(parsed) = parse_block_state(&state) else {
+        return false;
+    };
+    is_water(&parsed.name)
+        || (waterlog
+            && parsed
+                .properties
+                .get("waterlogged")
+                .is_some_and(|value| value == "true"))
 }
 
 fn drain(ctx: &mut CommandContext<'_>) -> Result<()> {
@@ -193,16 +297,54 @@ fn drain(ctx: &mut CommandContext<'_>) -> Result<()> {
     }
     let radius = parse_radius(positional.first().copied(), usage, 0)?;
     let center = placement(ctx, usage)?;
-    let selection = box_selection(
-        ctx,
-        center - IVec3::splat(radius),
-        center + IVec3::splat(radius),
-    );
+    let min = center - IVec3::splat(radius);
+    let max = center + IVec3::splat(radius);
+    let selection = box_selection(ctx, min, max);
     ctx.check_volume(&selection)?;
+    ensure_loaded(ctx, &selection)?;
+
+    let in_bounds = |p: IVec3| {
+        p.x >= min.x && p.x <= max.x && p.y >= min.y && p.y <= max.y && p.z >= min.z && p.z <= max.z
+    };
+    let mut pool: HashSet<IVec3> = HashSet::new();
+    let mut queue: VecDeque<IVec3> = VecDeque::new();
+    for seed in [
+        center,
+        center + IVec3::X,
+        center + IVec3::NEG_X,
+        center + IVec3::Y,
+        center + IVec3::NEG_Y,
+        center + IVec3::Z,
+        center + IVec3::NEG_Z,
+    ] {
+        if in_bounds(seed) && is_drainable(ctx, seed, waterlog) && pool.insert(seed) {
+            queue.push_back(seed);
+        }
+    }
+    while let Some(pos) = queue.pop_front() {
+        for offset in [
+            IVec3::X,
+            IVec3::NEG_X,
+            IVec3::Y,
+            IVec3::NEG_Y,
+            IVec3::Z,
+            IVec3::NEG_Z,
+        ] {
+            let next = pos + offset;
+            if in_bounds(next) && !pool.contains(&next) && is_drainable(ctx, next, waterlog) {
+                pool.insert(next);
+                queue.push_back(next);
+            }
+        }
+    }
+
     let job =
         ctx.service
             .engine
-            .rewrite_where(ctx.world, &selection, "drain", move |_, before| {
+            .rewrite_where(ctx.world, &selection, "drain", move |pos, before| {
+                if !pool.contains(&pos) {
+                    return None;
+                }
                 let before = before?;
                 let Ok(parsed) = parse_block_state(&before.state) else {
                     return None;
@@ -416,12 +558,10 @@ fn green(ctx: &mut CommandContext<'_>) -> Result<()> {
     let size = parse_radius(positional.first().copied(), usage, 5)?;
     let height = parse_radius(positional.get(1).copied(), usage, 5)?;
     let mask = if force {
-        "minecraft:dirt,minecraft:coarse_dirt"
+        parse_mask("minecraft:dirt,minecraft:coarse_dirt")?
     } else {
-        "minecraft:dirt"
+        parse_mask("minecraft:dirt")?
     };
-    let mask = parse_mask(mask)?;
-    let pattern = parse_pattern("minecraft:grass_block")?;
     let center = placement(ctx, usage)?;
     let selection = box_selection(
         ctx,
@@ -429,10 +569,33 @@ fn green(ctx: &mut CommandContext<'_>) -> Result<()> {
         IVec3::new(center.x + size, center.y + height, center.z + size),
     );
     ctx.check_volume(&selection)?;
+    ensure_loaded(ctx, &selection)?;
+
+    let mut targets: HashSet<IVec3> = HashSet::new();
+    for pos in selection.iter() {
+        if !in_cylinder(center, pos, size) {
+            continue;
+        }
+        let Some(state) = ctx.world.block_state(pos) else {
+            continue;
+        };
+        let Ok(parsed) = parse_block_state(&state) else {
+            continue;
+        };
+        if mask_matches(&mask, &parsed) && is_world_air(ctx, pos + IVec3::Y) {
+            targets.insert(pos);
+        }
+    }
+
     let job = ctx
         .service
         .engine
-        .replace(ctx.world, &selection, Some(&mask), &pattern, "green")?;
+        .rewrite_where(ctx.world, &selection, "green", move |pos, _| {
+            targets.contains(&pos).then(|| StoredBlock {
+                state: "minecraft:grass_block".to_owned(),
+                nbt: None,
+            })
+        })?;
     ctx.queue_or_run(job, true)
 }
 
@@ -455,17 +618,20 @@ fn snow(ctx: &mut CommandContext<'_>) -> Result<()> {
     let size = parse_radius(positional.first().copied(), usage, 5)?;
     let height = parse_radius(positional.get(1).copied(), usage, 5)?;
     let center = placement(ctx, usage)?;
-    let selection = box_selection(
+    let scan_selection = box_selection(
         ctx,
         IVec3::new(center.x - size, center.y - height, center.z - size),
-        IVec3::new(center.x + size, center.y + height, center.z + size),
+        IVec3::new(center.x + size, center.y + height + 1, center.z + size),
     );
-    ctx.check_volume(&selection)?;
-    ensure_loaded(ctx, &selection)?;
+    ctx.check_volume(&scan_selection)?;
+    ensure_loaded(ctx, &scan_selection)?;
 
     let mut targets: HashMap<IVec3, String> = HashMap::new();
     for z in (center.z - size)..=(center.z + size) {
         for x in (center.x - size)..=(center.x + size) {
+            if !in_cylinder(center, IVec3::new(x, center.y, z), size) {
+                continue;
+            }
             let mut top = None;
             for y in ((center.y - height)..=(center.y + height)).rev() {
                 let pos = IVec3::new(x, y, z);
@@ -484,18 +650,15 @@ fn snow(ctx: &mut CommandContext<'_>) -> Result<()> {
             let Some((pos, parsed)) = top else {
                 continue;
             };
-            let target = pos + IVec3::Y;
-            if !stack {
-                if ctx.world.block_state(target).is_none_or(|state| {
-                    parse_block_state(&state)
-                        .map(|parsed| parsed.is_air())
-                        .unwrap_or(false)
-                }) {
-                    targets.insert(target, "minecraft:snow[layers=1]".to_owned());
-                }
+            if is_water(&parsed.name) {
+                targets.insert(pos, "minecraft:ice".to_owned());
                 continue;
             }
+            let target = pos + IVec3::Y;
             if parsed.name == "minecraft:snow" || parsed.name == "snow" {
+                if !stack {
+                    continue;
+                }
                 let layers = parsed
                     .properties
                     .get("layers")
@@ -506,22 +669,24 @@ fn snow(ctx: &mut CommandContext<'_>) -> Result<()> {
                     next.properties
                         .insert("layers".to_owned(), (layers + 1).to_string());
                     targets.insert(pos, next.canonical());
+                } else {
+                    targets.insert(pos, "minecraft:snow_block".to_owned());
                 }
-            } else {
+            } else if is_world_air(ctx, target) {
                 targets.insert(target, "minecraft:snow[layers=1]".to_owned());
             }
         }
     }
 
-    let job = ctx
-        .service
-        .engine
-        .rewrite_where(ctx.world, &selection, "snow", move |pos, _| {
-            targets.get(&pos).map(|state| StoredBlock {
-                state: state.clone(),
-                nbt: None,
-            })
-        })?;
+    let job =
+        ctx.service
+            .engine
+            .rewrite_where(ctx.world, &scan_selection, "snow", move |pos, _| {
+                targets.get(&pos).map(|state| StoredBlock {
+                    state: state.clone(),
+                    nbt: None,
+                })
+            })?;
     ctx.queue_or_run(job, true)
 }
 
@@ -532,9 +697,6 @@ fn thaw(ctx: &mut CommandContext<'_>) -> Result<()> {
     }
     let size = parse_radius(ctx.args.first().map(String::as_str), usage, 5)?;
     let height = parse_radius(ctx.args.get(1).map(String::as_str), usage, 5)?;
-    let mask = parse_mask(
-        "minecraft:snow,minecraft:snow_block,minecraft:ice,minecraft:packed_ice,minecraft:blue_ice",
-    )?;
     let center = placement(ctx, usage)?;
     let selection = box_selection(
         ctx,
@@ -542,11 +704,36 @@ fn thaw(ctx: &mut CommandContext<'_>) -> Result<()> {
         IVec3::new(center.x + size, center.y + height, center.z + size),
     );
     ctx.check_volume(&selection)?;
-    let air = air_pattern();
-    let job = ctx
-        .service
-        .engine
-        .replace(ctx.world, &selection, Some(&mask), &air, "thaw")?;
+    let job =
+        ctx.service
+            .engine
+            .rewrite_where(ctx.world, &selection, "thaw", move |pos, before| {
+                if !in_cylinder(center, pos, size) {
+                    return None;
+                }
+                let before = before?;
+                let Ok(parsed) = parse_block_state(&before.state) else {
+                    return None;
+                };
+                match parsed.name.as_str() {
+                    "minecraft:snow"
+                    | "snow"
+                    | "minecraft:snow_block"
+                    | "snow_block"
+                    | "minecraft:packed_ice"
+                    | "packed_ice"
+                    | "minecraft:blue_ice"
+                    | "blue_ice" => Some(StoredBlock {
+                        state: "minecraft:air".to_owned(),
+                        nbt: None,
+                    }),
+                    "minecraft:ice" | "ice" => Some(StoredBlock {
+                        state: "minecraft:water[level=0]".to_owned(),
+                        nbt: None,
+                    }),
+                    _ => None,
+                }
+            })?;
     ctx.queue_or_run(job, true)
 }
 
@@ -570,6 +757,63 @@ fn extinguish(ctx: &mut CommandContext<'_>) -> Result<()> {
         .engine
         .replace(ctx.world, &selection, Some(&mask), &air, "extinguish")?;
     ctx.queue_or_run(job, true)
+}
+
+fn butcher(ctx: &mut CommandContext<'_>) -> Result<()> {
+    let usage = "/butcher [radius] [-p] [-n] [-g] [-a] [-b] [-t] [-f] [-r] [-w]";
+    let mut flags = ButcherFlags::default();
+    let mut positional: Vec<&str> = Vec::new();
+    for arg in ctx.args {
+        if let Some(short) = arg.strip_prefix('-')
+            && !short.is_empty()
+            && !short.starts_with(|c: char| c.is_ascii_digit())
+        {
+            for ch in short.chars() {
+                match ch {
+                    'p' | 't' => flags.pets = true,
+                    'n' => flags.npcs = true,
+                    'g' => flags.golems = true,
+                    'a' => flags.animals = true,
+                    'b' => flags.ambient = true,
+                    'f' => flags.friendly = true,
+                    'r' => flags.all = true,
+                    'w' => flags.water = true,
+                    'l' => flags.lightning = true,
+                    _ => return Err(WorldEditError::Usage(usage.to_owned())),
+                }
+            }
+        } else {
+            positional.push(arg.as_str());
+        }
+    }
+    if positional.len() > 1 {
+        return Err(WorldEditError::Usage(usage.to_owned()));
+    }
+    let radius = match positional.first() {
+        Some(raw) => parse_optional_f32_radius(raw, usage)?,
+        None => None,
+    };
+    let center = placement(ctx, usage)?;
+    let killed = ctx
+        .world
+        .butcher_entities(center.as_vec3(), radius, &flags)?;
+    ctx.reply(format!("Killed {killed} mobs"));
+    Ok(())
+}
+
+fn remove_entities_cmd(ctx: &mut CommandContext<'_>) -> Result<()> {
+    let usage = "/remove <remover> <radius>";
+    if ctx.args.len() != 2 {
+        return Err(WorldEditError::Usage(usage.to_owned()));
+    }
+    let entity_type = ctx.args[0].as_str();
+    let radius = parse_optional_f32_radius(&ctx.args[1], usage)?;
+    let center = placement(ctx, usage)?;
+    let removed = ctx
+        .world
+        .remove_entities(center.as_vec3(), radius, entity_type)?;
+    ctx.reply(format!("Removed {removed} entities"));
+    Ok(())
 }
 
 fn ensure_loaded(ctx: &mut CommandContext<'_>, selection: &CuboidSelection) -> Result<()> {

@@ -33,7 +33,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use crate::error::{Result, WorldEditError};
 use crate::pattern::parse_mask;
-use crate::types::BlockMask;
+use crate::types::{BlockMask, PlacementMode, ReorderMode};
 use crate::wand::WandState;
 
 use super::args::AxisDirection;
@@ -81,6 +81,7 @@ const WORLDEDIT_SUBCOMMANDS: &[&str] = &[
 
 const PLACEMENT_TYPES: &[&str] = &["player", "pos1", "min", "max", "world", "here"];
 const REORDER_MODES: &[&str] = &["fast", "multi", "none"];
+const WATCHDOG_MODES: &[&str] = &["active", "idle", "off"];
 
 /// The permission nodes this family needs.
 ///
@@ -110,6 +111,7 @@ pub const REQUIRED_PERMISSIONS: &[&str] = &[
     "sunrise.worldedit.placement",
     "sunrise.worldedit.searchitem",
     "sunrise.worldedit.registry",
+    "sunrise.worldedit.watchdog",
 ];
 
 pub static COMMANDS: &[CommandSpec] = &[
@@ -213,6 +215,14 @@ pub static COMMANDS: &[CommandSpec] = &[
         registry_command,
     )
     .with_completion(complete_registry),
+    CommandSpec::new(
+        "//watchdog",
+        &["/watchdog"],
+        &["//watchdog [active|idle|off]"],
+        "sunrise.worldedit.watchdog",
+        watchdog,
+    )
+    .with_completion(complete_watchdog),
 ];
 
 // ---------------------------------------------------------------------------
@@ -285,28 +295,46 @@ impl PlacementSetting {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ReorderMode {
-    Fast,
-    Multi,
-    None,
+fn parse_reorder_mode(value: &str) -> Option<ReorderMode> {
+    match value.to_ascii_lowercase().as_str() {
+        "fast" => Some(ReorderMode::Fast),
+        "multi" | "multi-stage" | "multistage" => Some(ReorderMode::MultiStage),
+        "none" => Some(ReorderMode::None),
+        _ => None,
+    }
 }
 
-impl ReorderMode {
+fn reorder_mode_label(mode: ReorderMode) -> &'static str {
+    match mode {
+        ReorderMode::Fast => "fast",
+        ReorderMode::MultiStage => "multi",
+        ReorderMode::None => "none",
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum WatchdogMode {
+    #[default]
+    Active,
+    Idle,
+    Off,
+}
+
+impl WatchdogMode {
     fn parse(value: &str) -> Option<Self> {
         match value.to_ascii_lowercase().as_str() {
-            "fast" => Some(Self::Fast),
-            "multi" | "multi-stage" | "multistage" => Some(Self::Multi),
-            "none" => Some(Self::None),
+            "active" | "on" | "enabled" => Some(Self::Active),
+            "idle" => Some(Self::Idle),
+            "off" | "disabled" | "none" => Some(Self::Off),
             _ => None,
         }
     }
 
     fn label(self) -> &'static str {
         match self {
-            Self::Fast => "fast",
-            Self::Multi => "multi",
-            Self::None => "none",
+            Self::Active => "active",
+            Self::Idle => "idle",
+            Self::Off => "off",
         }
     }
 }
@@ -317,6 +345,7 @@ struct GeneralState {
     placement: PlacementSetting,
     global_mask: Option<BlockMask>,
     reorder: ReorderMode,
+    watchdog: WatchdogMode,
     trace: bool,
     timezone: Option<String>,
     timeout_ticks: Option<u64>,
@@ -328,7 +357,8 @@ impl Default for GeneralState {
             draw_selection: true,
             placement: PlacementSetting::default(),
             global_mask: None,
-            reorder: ReorderMode::Fast,
+            reorder: ReorderMode::default(),
+            watchdog: WatchdogMode::default(),
             trace: false,
             timezone: None,
             timeout_ticks: None,
@@ -378,7 +408,12 @@ pub fn draw_selection(player: &str) -> bool {
 
 /// The reorder mode selected by `//reorder`.
 pub fn reorder_mode(player: &str) -> &'static str {
-    with_state(player, |state| state.reorder.label())
+    with_state(player, |state| reorder_mode_label(state.reorder))
+}
+
+/// The per-player watchdog hook mode (`"active"`, `"idle"` or `"off"`).
+pub fn watchdog_mode(player: &str) -> &'static str {
+    with_state(player, |state| state.watchdog.label())
 }
 
 /// Whether `/worldedit trace` is on for this player.
@@ -704,11 +739,17 @@ fn timeout(ctx: &mut CommandContext<'_>) -> Result<()> {
         return Err(WorldEditError::Usage("//timeout [ticks]".to_owned()));
     }
     let Some(raw) = ctx.args.first() else {
-        let current = timeout_ticks(ctx.player)
-            .map_or_else(|| "default".to_owned(), |ticks| format!("{ticks} ticks"));
+        let session_ms = ctx
+            .service
+            .sessions
+            .player(ctx.player)
+            .and_then(|p| p.timeout_ms);
+        let current = session_ms
+            .map(|ms| format!("{} ticks", ms / 50))
+            .unwrap_or_else(|| "default".to_owned());
         ctx.reply(format!(
             "Evaluation timeout: {current} ({} ms)",
-            ctx.service.config.script_timeout_ms
+            session_ms.unwrap_or(ctx.service.config.script_timeout_ms)
         ));
         return Ok(());
     };
@@ -721,12 +762,14 @@ fn timeout(ctx: &mut CommandContext<'_>) -> Result<()> {
         ));
     }
     if ticks == 0 {
+        ctx.service.sessions.player_mut(ctx.player).timeout_ms = None;
         with_state(ctx.player, |state| state.timeout_ticks = None);
         ctx.reply("Evaluation timeout reset to the server default");
         return Ok(());
     }
     let millis = (ticks * 50).min(60_000);
     ctx.service.config.script_timeout_ms = millis;
+    ctx.service.sessions.player_mut(ctx.player).timeout_ms = Some(millis);
     with_state(ctx.player, |state| state.timeout_ticks = Some(ticks));
     ctx.reply(format!(
         "Evaluation timeout set to {ticks} ticks ({millis} ms)"
@@ -781,17 +824,44 @@ fn reorder(ctx: &mut CommandContext<'_>) -> Result<()> {
         ));
     }
     let Some(raw) = ctx.args.first() else {
-        let mode = reorder_mode(ctx.player);
-        ctx.reply(format!("Reorder mode: {mode}"));
+        let mode = ctx
+            .service
+            .sessions
+            .player(ctx.player)
+            .map(|p| p.reorder_mode)
+            .unwrap_or_default();
+        ctx.reply(format!("Reorder mode: {}", reorder_mode_label(mode)));
         return Ok(());
     };
-    let mode = ReorderMode::parse(raw).ok_or_else(|| {
+    let mode = parse_reorder_mode(raw).ok_or_else(|| {
         WorldEditError::Usage(format!(
             "unknown reorder mode '{raw}'; use fast, multi or none"
         ))
     })?;
+    ctx.service.sessions.player_mut(ctx.player).reorder_mode = mode;
     with_state(ctx.player, |state| state.reorder = mode);
-    ctx.reply(format!("Reorder mode set to {}", mode.label()));
+    ctx.reply(format!("Reorder mode set to {}", reorder_mode_label(mode)));
+    Ok(())
+}
+
+fn watchdog(ctx: &mut CommandContext<'_>) -> Result<()> {
+    if ctx.args.len() > 1 {
+        return Err(WorldEditError::Usage(
+            "//watchdog [active|idle|off]".to_owned(),
+        ));
+    }
+    let Some(raw) = ctx.args.first() else {
+        let mode = watchdog_mode(ctx.player);
+        ctx.reply(format!("Watchdog hook mode: {mode}"));
+        return Ok(());
+    };
+    let mode = WatchdogMode::parse(raw).ok_or_else(|| {
+        WorldEditError::Usage(format!(
+            "unknown watchdog mode '{raw}'; use active, idle or off"
+        ))
+    })?;
+    with_state(ctx.player, |state| state.watchdog = mode);
+    ctx.reply(format!("Watchdog hook mode set to {}", mode.label()));
     Ok(())
 }
 
@@ -799,11 +869,18 @@ fn drawsel(ctx: &mut CommandContext<'_>) -> Result<()> {
     if ctx.args.len() > 1 {
         return Err(WorldEditError::Usage("//drawsel [true|false]".to_owned()));
     }
+    let current = ctx
+        .service
+        .sessions
+        .player(ctx.player)
+        .map(|p| p.draw_selection)
+        .unwrap_or(true);
     let requested = match ctx.args.first() {
         Some(raw) => parse_bool(raw)
             .ok_or_else(|| WorldEditError::Usage("//drawsel [true|false]".to_owned()))?,
-        None => !draw_selection(ctx.player),
+        None => !current,
     };
+    ctx.service.sessions.player_mut(ctx.player).draw_selection = requested;
     with_state(ctx.player, |state| state.draw_selection = requested);
     if requested {
         if let Some(selection) = ctx.service.sessions.selection(ctx.player).cloned() {
@@ -847,11 +924,13 @@ fn gmask(ctx: &mut CommandContext<'_>) -> Result<()> {
         return Err(WorldEditError::Usage("//gmask [mask]".to_owned()));
     }
     let Some(raw) = ctx.args.first() else {
+        ctx.service.sessions.player_mut(ctx.player).gmask = None;
         with_state(ctx.player, |state| state.global_mask = None);
         ctx.reply("Global mask cleared");
         return Ok(());
     };
     let mask = parse_mask(raw)?;
+    ctx.service.sessions.player_mut(ctx.player).gmask = Some(mask.clone());
     with_state(ctx.player, |state| state.global_mask = Some(mask));
     ctx.reply(format!(
         "Global mask set to {raw} (stored; EditEngine does not apply a global mask yet)"
@@ -860,13 +939,20 @@ fn gmask(ctx: &mut CommandContext<'_>) -> Result<()> {
 }
 
 fn toggleplace(ctx: &mut CommandContext<'_>) -> Result<()> {
+    let current = ctx
+        .service
+        .sessions
+        .player(ctx.player)
+        .map(|p| p.placement_mode)
+        .unwrap_or_default();
+    let (next_mode, next_kind) = match current {
+        PlacementMode::Pos1 => (PlacementMode::Player, PlacementType::Player),
+        PlacementMode::Player => (PlacementMode::Pos1, PlacementType::Pos1),
+    };
+    ctx.service.sessions.player_mut(ctx.player).placement_mode = next_mode;
     let setting = with_state(ctx.player, |state| {
-        let kind = match state.placement.kind {
-            PlacementType::Pos1 => PlacementType::Player,
-            _ => PlacementType::Pos1,
-        };
         state.placement = PlacementSetting {
-            kind,
+            kind: next_kind,
             multiplier: 1,
             offset: None,
         };
@@ -905,6 +991,10 @@ fn placement(ctx: &mut CommandContext<'_>) -> Result<()> {
         kind,
         multiplier,
         offset,
+    };
+    ctx.service.sessions.player_mut(ctx.player).placement_mode = match kind {
+        PlacementType::Pos1 => PlacementMode::Pos1,
+        _ => PlacementMode::Player,
     };
     with_state(ctx.player, |state| state.placement = setting);
     ctx.reply(format!(
@@ -1043,6 +1133,14 @@ fn complete_reorder(ctx: &CompletionContext<'_>) -> Vec<String> {
     let mut out = Vec::new();
     if ctx.arg_index == 0 {
         push_prefix(&mut out, REORDER_MODES, ctx.current);
+    }
+    out
+}
+
+fn complete_watchdog(ctx: &CompletionContext<'_>) -> Vec<String> {
+    let mut out = Vec::new();
+    if ctx.arg_index == 0 {
+        push_prefix(&mut out, WATCHDOG_MODES, ctx.current);
     }
     out
 }

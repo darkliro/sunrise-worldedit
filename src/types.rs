@@ -914,8 +914,12 @@ pub enum ReorderMode {
 pub enum SuperPickaxeMode {
     #[default]
     Single,
-    Area { range: u32 },
-    Recursive { range: u32 },
+    Area {
+        range: u32,
+    },
+    Recursive {
+        range: u32,
+    },
 }
 
 /// Per-player super-pickaxe toggle and mode.

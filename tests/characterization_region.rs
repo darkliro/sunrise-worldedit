@@ -323,7 +323,7 @@ fn stack_rejects_invalid_arguments() {
     for command in ["//stack 0 up", "//stack 1 up extra", "//stack -x 1"] {
         match exec(&mut service, &mut world, command) {
             Err(WorldEditError::Usage(message)) => {
-                assert_eq!(message, "//stack [-a] <count> [direction]");
+                assert_eq!(message, "//stack [-aebrs] [-m <mask>] [count] [direction]");
             }
             other => panic!("{command} should be a usage error, got {other:?}"),
         }

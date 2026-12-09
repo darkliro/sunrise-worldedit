@@ -122,7 +122,10 @@ impl WorldEditService {
         if tokens.is_empty() {
             return Err(unknown_command(""));
         }
-        let command = canonical_command(&tokens.remove(0));
+        let raw_command = tokens.remove(0);
+        let command = resolve(&raw_command)
+            .map(|c| c.name().to_owned())
+            .unwrap_or_else(|| canonical_command(&raw_command));
         let node = permission_for(&command).ok_or_else(|| unknown_command(&command))?;
         if !permit.allowed(player, node) {
             return Err(crate::error::WorldEditError::PermissionDenied(

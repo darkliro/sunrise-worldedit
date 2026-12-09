@@ -406,7 +406,7 @@ fn reorder_validates_modes_and_reports_the_current_one() {
     let mut world = MemoryWorld::new(common::WORLD);
     let player = "reorder_alice";
 
-    assert_eq!(general::reorder_mode(player), "fast");
+    assert_eq!(general::reorder_mode(player), "multi");
     ok(&mut service, &mut world, player, "//reorder multi");
     assert_eq!(general::reorder_mode(player), "multi");
     let shown = ok(&mut service, &mut world, player, "//reorder");
@@ -701,4 +701,131 @@ fn completion_covers_subcommands_pages_masks_and_registries() {
 
     let worlds = complete(&service, "//world ");
     assert!(worlds.contains(&"arena".to_owned()), "was {worlds:?}");
+}
+
+#[test]
+fn watchdog_sets_reports_and_completes_hook_modes() {
+    let (mut service, _dir) = service();
+    let mut world = MemoryWorld::new(common::WORLD);
+    let player = "watchdog_alice";
+
+    assert_eq!(general::watchdog_mode(player), "active");
+    let shown = ok(&mut service, &mut world, player, "//watchdog");
+    assert!(shown.contains("active"), "was {shown:?}");
+
+    let idle = ok(&mut service, &mut world, player, "/watchdog idle");
+    assert!(idle.contains("idle"), "was {idle:?}");
+    assert_eq!(general::watchdog_mode(player), "idle");
+
+    let off = ok(&mut service, &mut world, player, "//watchdog off");
+    assert!(off.contains("off"), "was {off:?}");
+    assert_eq!(general::watchdog_mode(player), "off");
+
+    ok(&mut service, &mut world, player, "//watchdog active");
+    assert_eq!(general::watchdog_mode(player), "active");
+
+    assert!(matches!(
+        run(&mut service, &mut world, player, "//watchdog invalid"),
+        Err(WorldEditError::Usage(_))
+    ));
+    assert!(matches!(
+        run(&mut service, &mut world, player, "//watchdog active extra"),
+        Err(WorldEditError::Usage(_))
+    ));
+
+    let completions = service.complete(player, "//watchdog ", &AllowAll);
+    assert!(
+        completions.contains(&"active".to_owned()),
+        "was {completions:?}"
+    );
+    assert!(
+        completions.contains(&"idle".to_owned()),
+        "was {completions:?}"
+    );
+    assert!(
+        completions.contains(&"off".to_owned()),
+        "was {completions:?}"
+    );
+}
+
+#[test]
+fn session_store_persists_general_player_state() {
+    use sunrise_worldedit::{PlacementMode, ReorderMode};
+
+    let (mut service, _dir) = service();
+    let mut world = MemoryWorld::new(common::WORLD);
+    let player = "session_alice";
+
+    ok(&mut service, &mut world, player, "//gmask stone");
+    ok(&mut service, &mut world, player, "//toggleplace");
+    ok(&mut service, &mut world, player, "//reorder fast");
+    ok(&mut service, &mut world, player, "//timeout 40");
+    ok(&mut service, &mut world, player, "//drawsel false");
+
+    let session = service
+        .sessions
+        .player(player)
+        .expect("player session created");
+    assert!(session.gmask.is_some());
+    assert_eq!(session.placement_mode, PlacementMode::Pos1);
+    assert_eq!(session.reorder_mode, ReorderMode::Fast);
+    assert_eq!(session.timeout_ms, Some(2_000));
+    assert!(!session.draw_selection);
+
+    ok(&mut service, &mut world, player, "//gmask");
+    ok(&mut service, &mut world, player, "//placement player");
+    ok(&mut service, &mut world, player, "//timeout 0");
+    ok(&mut service, &mut world, player, "//drawsel true");
+
+    let session = service
+        .sessions
+        .player(player)
+        .expect("player session still present");
+    assert!(session.gmask.is_none());
+    assert_eq!(session.placement_mode, PlacementMode::Player);
+    assert_eq!(session.timeout_ms, None);
+    assert!(session.draw_selection);
+}
+
+#[test]
+fn undo_redo_clearhistory_and_fast_cover_history_lifecycle() {
+    let (mut service, _dir) = service();
+    let mut world = MemoryWorld::new(common::WORLD);
+    let player = "history_alice";
+
+    ok(&mut service, &mut world, player, "//pos1 0,0,0");
+    ok(&mut service, &mut world, player, "//pos2 1,0,0");
+    common::fill_air(
+        &mut world,
+        &common::selection(glam::IVec3::new(0, 0, 0), glam::IVec3::new(1, 0, 0)),
+    );
+    ok(&mut service, &mut world, player, "//set stone");
+    assert_eq!(
+        world.block_state(glam::IVec3::new(0, 0, 0)).as_deref(),
+        Some("minecraft:stone")
+    );
+
+    let undone = ok(&mut service, &mut world, player, "/undo");
+    assert!(undone.contains("Undid"), "was {undone:?}");
+    assert_eq!(
+        world.block_state(glam::IVec3::new(0, 0, 0)).as_deref(),
+        Some("minecraft:air")
+    );
+
+    let redone = ok(&mut service, &mut world, player, "/redo");
+    assert!(redone.contains("Redid"), "was {redone:?}");
+    assert_eq!(
+        world.block_state(glam::IVec3::new(0, 0, 0)).as_deref(),
+        Some("minecraft:stone")
+    );
+
+    let cleared = ok(&mut service, &mut world, player, "/clearhistory");
+    assert!(cleared.contains("cleared"), "was {cleared:?}");
+    let nothing = ok(&mut service, &mut world, player, "//undo");
+    assert!(nothing.contains("Nothing to undo"), "was {nothing:?}");
+
+    let fast_on = ok(&mut service, &mut world, player, "//fast");
+    assert!(fast_on.contains("enabled"), "was {fast_on:?}");
+    let fast_off = ok(&mut service, &mut world, player, "//fast");
+    assert!(fast_off.contains("disabled"), "was {fast_off:?}");
 }

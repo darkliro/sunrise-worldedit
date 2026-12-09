@@ -30,6 +30,7 @@ use super::registry::CommandSpec;
 /// tracks the missing `world height` hook.
 const WORLD_MIN_Y: i32 = -64;
 const WORLD_MAX_Y: i32 = 319;
+const HPOS_MAX_DISTANCE: f32 = 200.0;
 
 /// The usage text `//sel` has always reported for an unknown selector.
 const SEL_USAGE: &str = "//sel [cuboid|sphere|cylinder]";
@@ -117,7 +118,7 @@ pub static COMMANDS: &[CommandSpec] = &[
     .with_completion(complete_mask),
     CommandSpec::new(
         "//size",
-        &["/size"],
+        &[],
         &[SIZE_USAGE],
         "sunrise.worldedit.selection",
         size,
@@ -140,10 +141,17 @@ pub static COMMANDS: &[CommandSpec] = &[
     .with_completion(complete_distr),
     CommandSpec::new(
         "//desel",
-        &["/desel"],
+        &["/desel", "/;", "//deselect", "/deselect"],
         &["//desel"],
         "sunrise.worldedit.selection",
         desel,
+    ),
+    CommandSpec::new(
+        "//toggleeditwand",
+        &["/toggleeditwand"],
+        &["/toggleeditwand"],
+        "sunrise.worldedit.wand.toggle",
+        toggleeditwand,
     ),
 ];
 
@@ -317,13 +325,32 @@ fn hpos2(ctx: &mut CommandContext<'_>) -> Result<()> {
     hpos(ctx, false)
 }
 
-fn hpos(ctx: &mut CommandContext<'_>, _first: bool) -> Result<()> {
-    let _ = ctx;
-    Err(WorldEditError::CapabilityUnavailable(
-        "block targeting for //hpos1 and //hpos2; add WorldEditWorld::target_block(player, \
-         max_distance) -> Option<IVec3> to the host adapter"
-            .to_owned(),
-    ))
+fn hpos(ctx: &mut CommandContext<'_>, first: bool) -> Result<()> {
+    if !ctx.args.is_empty() {
+        let usage = if first { "//hpos1" } else { "//hpos2" };
+        return Err(WorldEditError::Usage(usage.to_owned()));
+    }
+    let tracemask = ctx
+        .service
+        .sessions
+        .player(ctx.player)
+        .and_then(|session| session.tracemask.as_ref());
+    let hit = match ctx
+        .world
+        .raycast_target(ctx.player, HPOS_MAX_DISTANCE, tracemask)
+    {
+        Ok(hit) => hit,
+        Err(WorldEditError::CapabilityUnavailable(_)) => {
+            return Err(WorldEditError::CapabilityUnavailable(
+                "raycast target (target_block) for //hpos1 and //hpos2".to_owned(),
+            ));
+        }
+        Err(err) => return Err(err),
+    };
+    let pos = hit.ok_or_else(|| WorldEditError::NotFound("block in sight".to_owned()))?;
+    store_corner(ctx, pos, first);
+    report_corner(ctx, pos, first);
+    Ok(())
 }
 
 fn sel(ctx: &mut CommandContext<'_>) -> Result<()> {
@@ -797,6 +824,21 @@ fn desel(ctx: &mut CommandContext<'_>) -> Result<()> {
     ctx.service.sessions.selections.remove(ctx.player);
     ctx.service.visuals.remove(ctx.player);
     ctx.reply("Selection cleared");
+    Ok(())
+}
+
+fn toggleeditwand(ctx: &mut CommandContext<'_>) -> Result<()> {
+    if !ctx.args.is_empty() {
+        return Err(WorldEditError::Usage("/toggleeditwand".to_owned()));
+    }
+    let session = ctx.service.sessions.player_mut(ctx.player);
+    session.edit_wand_enabled = !session.edit_wand_enabled;
+    let state = if session.edit_wand_enabled {
+        "enabled"
+    } else {
+        "disabled"
+    };
+    ctx.reply(format!("Edit wand {state}"));
     Ok(())
 }
 

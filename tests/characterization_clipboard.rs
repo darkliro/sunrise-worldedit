@@ -160,7 +160,7 @@ fn copy_entity_and_biome_flags_are_accepted_and_reported_once() {
     );
     match exec(&mut service, &mut world, "//copy -z") {
         Err(WorldEditError::Usage(message)) => {
-            assert_eq!(message, "unknown //copy argument '-z'");
+            assert_eq!(message, "//copy [-e] [-b] [-m <mask>]");
         }
         other => panic!("expected a usage error, got {other:?}"),
     }
@@ -672,8 +672,8 @@ fn schematic_subcommands_report_usage_and_empty_or_missing_names() {
     );
     for (command, usage) in [
         ("//schem", "//schem <save|load|list|delete|formats|share>"),
-        ("//schem save", "//schem save <name>"),
-        ("//schem load", "//schem load <name>"),
+        ("//schem save", "//schem save [-f] <filename> [format]"),
+        ("//schem load", "//schem load <schematic> [format]"),
         ("//schem delete", "//schem delete <name>"),
     ] {
         match exec(&mut service, &mut world, command) {

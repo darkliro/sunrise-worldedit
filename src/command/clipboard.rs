@@ -1,26 +1,29 @@
 //! Clipboard commands: copy, cut, paste and transforms.
 
 use crate::error::{Result, WorldEditError};
-use crate::types::{CuboidSelection, FlipAxis, PasteOptions, Rotation3};
+use crate::pattern::{mask_matches, parse_block_state, parse_mask, parse_pattern};
+use crate::types::{
+    BlockMask, BlockPattern, CopyOptions, CuboidSelection, FlipAxis, PasteOptions, Rotation3,
+};
 
-use super::args::parse_i32;
+use super::args::{air_pattern, parse_i32};
 use super::completion::{FLIP_DIRECTIONS, finish, push_prefix};
 use super::context::{CommandContext, CompletionContext};
-use super::flags::{parse_copy_flags, parse_paste_args};
+use super::flags::parse_paste_args;
 use super::registry::CommandSpec;
 
 pub static COMMANDS: &[CommandSpec] = &[
     CommandSpec::new(
         "//copy",
         &["/copy"],
-        &["//copy [-e] [-b]"],
+        &["//copy [-e] [-b] [-m <mask>]"],
         "sunrise.worldedit.copy",
         copy,
     ),
     CommandSpec::new(
         "//cut",
         &["/cut"],
-        &["//cut [-e] [-b]"],
+        &["//cut [leavePattern] [-e] [-b] [-m <mask>]"],
         "sunrise.worldedit.cut",
         cut,
     ),
@@ -71,8 +74,82 @@ fn cut(ctx: &mut CommandContext<'_>) -> Result<()> {
     copy_or_cut(ctx, false)
 }
 
+struct ParsedCopyCut {
+    options: CopyOptions,
+    mask: Option<BlockMask>,
+    leave_pattern: Option<BlockPattern>,
+}
+
+fn parse_copy_cut_args(args: &[String], allow_leave_pattern: bool) -> Result<ParsedCopyCut> {
+    let usage = if allow_leave_pattern {
+        "//cut [leavePattern] [-e] [-b] [-m <mask>]"
+    } else {
+        "//copy [-e] [-b] [-m <mask>]"
+    };
+    let mut options = CopyOptions::default();
+    let mut mask: Option<BlockMask> = None;
+    let mut leave_pattern: Option<BlockPattern> = None;
+    let mut i = 0;
+    while i < args.len() {
+        let arg = args[i].as_str();
+        if arg == "-m" {
+            i += 1;
+            let raw = args
+                .get(i)
+                .ok_or_else(|| WorldEditError::Usage(usage.to_owned()))?;
+            mask = Some(parse_mask(raw)?);
+        } else if let Some(flags) = arg.strip_prefix('-')
+            && !flags.is_empty()
+        {
+            for ch in flags.chars() {
+                match ch {
+                    'e' => options.entities = true,
+                    'b' => options.biomes = true,
+                    _ => return Err(WorldEditError::Usage(usage.to_owned())),
+                }
+            }
+        } else if allow_leave_pattern && leave_pattern.is_none() {
+            leave_pattern = Some(parse_pattern(arg)?);
+        } else {
+            return Err(WorldEditError::Usage(usage.to_owned()));
+        }
+        i += 1;
+    }
+    Ok(ParsedCopyCut {
+        options,
+        mask,
+        leave_pattern,
+    })
+}
+
+fn filter_clipboard_with_mask(
+    world: &dyn crate::world::WorldEditWorld,
+    selection: &CuboidSelection,
+    clipboard: &mut crate::types::Clipboard,
+    mask: &BlockMask,
+) -> Result<u64> {
+    let min = selection.min();
+    let mut kept = 0u64;
+    for pos in selection.iter() {
+        let state = world
+            .block_state(pos)
+            .unwrap_or_else(|| "minecraft:air".to_owned());
+        let matched = parse_block_state(&state)
+            .map(|parsed| mask_matches(mask, &parsed))
+            .unwrap_or(false);
+        if matched {
+            kept += 1;
+        } else {
+            let rel = pos - min;
+            clipboard.block.set_state(rel, "minecraft:air")?;
+            clipboard.block.block_entities.retain(|(p, _)| *p != rel);
+        }
+    }
+    Ok(kept)
+}
+
 fn copy_or_cut(ctx: &mut CommandContext<'_>, copy: bool) -> Result<()> {
-    let options = parse_copy_flags(ctx.args)?;
+    let parsed = parse_copy_cut_args(ctx.args, !copy)?;
     let selection = ctx.edit_selection(ctx.world.world_id())?;
     ctx.check_volume(&selection)?;
     let volume = selection.volume();
@@ -83,26 +160,58 @@ fn copy_or_cut(ctx: &mut CommandContext<'_>, copy: bool) -> Result<()> {
         .copied()
         .unwrap_or_else(|| selection.min());
     if copy {
-        let clipboard = ctx
-            .service
-            .engine
-            .copy_with_options(ctx.world, &selection, placement, options)?;
+        let mut clipboard = ctx.service.engine.copy_with_options(
+            ctx.world,
+            &selection,
+            placement,
+            parsed.options,
+        )?;
+        let count = if let Some(ref mask) = parsed.mask {
+            filter_clipboard_with_mask(ctx.world, &selection, &mut clipboard, mask)?
+        } else {
+            volume
+        };
         ctx.service
             .sessions
             .clipboards
             .insert(ctx.player.to_owned(), clipboard);
-        ctx.reply(format!("Copied {volume} blocks"));
+        ctx.reply(format!("Copied {count} blocks"));
     } else {
-        let (job, clipboard) = ctx
-            .service
-            .engine
-            .cut_with_options(ctx.world, &selection, placement, options, "cut")?;
+        let (mut base_job, mut clipboard) = ctx.service.engine.cut_with_options(
+            ctx.world,
+            &selection,
+            placement,
+            parsed.options,
+            "cut",
+        )?;
+        let count = if let Some(ref mask) = parsed.mask {
+            filter_clipboard_with_mask(ctx.world, &selection, &mut clipboard, mask)?
+        } else {
+            volume
+        };
+        let job = if parsed.mask.is_some() || parsed.leave_pattern.is_some() {
+            let leave = parsed.leave_pattern.unwrap_or_else(air_pattern);
+            let mut replaced = ctx.service.engine.replace(
+                ctx.world,
+                &selection,
+                parsed.mask.as_ref(),
+                &leave,
+                "cut",
+            )?;
+            if !base_job.pre_entity_removals.is_empty() {
+                replaced.pre_entity_removals = std::mem::take(&mut base_job.pre_entity_removals);
+                replaced.done = false;
+            }
+            replaced
+        } else {
+            base_job
+        };
         ctx.service
             .sessions
             .clipboards
             .insert(ctx.player.to_owned(), clipboard);
         ctx.queue_or_run(job, true)?;
-        ctx.reply(format!("Cut {volume} blocks"));
+        ctx.reply(format!("Cut {count} blocks"));
     }
     Ok(())
 }

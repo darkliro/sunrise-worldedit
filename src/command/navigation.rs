@@ -127,6 +127,9 @@ impl NavFlags {
 }
 
 fn unstuck(ctx: &mut CommandContext<'_>) -> Result<()> {
+    if !ctx.args.is_empty() {
+        return Err(WorldEditError::Usage("/unstuck".to_owned()));
+    }
     let pose = require_pose(ctx)?;
     let feet = feet_block(pose);
     let start = feet.y.max(MIN_Y);
@@ -229,12 +232,33 @@ fn jumpto(ctx: &mut CommandContext<'_>) -> Result<()> {
         return Err(WorldEditError::Usage("/jumpto".to_owned()));
     }
     let pose = require_pose(ctx)?;
+    let tracemask = ctx
+        .service
+        .sessions
+        .player(ctx.player)
+        .and_then(|session| session.tracemask.as_ref());
+    let hit = match ctx
+        .world
+        .raycast_target(ctx.player, RAYCAST_RANGE, tracemask)
+    {
+        Ok(hit) => hit,
+        Err(WorldEditError::CapabilityUnavailable(_)) => raycast_from_pose(ctx.world, pose),
+        Err(err) => return Err(err),
+    };
+    let hit = hit.ok_or_else(|| WorldEditError::NotFound("block in sight".to_owned()))?;
+    let target = hit + IVec3::Y;
+    if !in_feet_bounds(target.y) || !is_free(ctx.world, target) {
+        return Err(WorldEditError::OutOfBounds(target));
+    }
+    teleport(ctx, pose, target)
+}
+
+fn raycast_from_pose(world: &dyn WorldEditWorld, pose: PlayerPose) -> Option<IVec3> {
     let feet = feet_block(pose);
     let direction = look_direction(pose.yaw, pose.pitch);
     let eye = pose.pos + Vec3::Y * EYE_HEIGHT;
     let step = RAYCAST_STEP;
     let steps = (RAYCAST_RANGE / step) as i32;
-    let mut hit = None;
     for index in 1..=steps {
         let sample = eye + direction * (index as f32 * step);
         let pos = IVec3::new(
@@ -248,17 +272,11 @@ fn jumpto(ctx: &mut CommandContext<'_>) -> Result<()> {
         if !in_block_bounds(pos) {
             break;
         }
-        if is_solid(ctx.world, pos) {
-            hit = Some(pos);
-            break;
+        if is_solid(world, pos) {
+            return Some(pos);
         }
     }
-    let hit = hit.ok_or_else(|| WorldEditError::NotFound("block in sight".to_owned()))?;
-    let target = hit + IVec3::Y;
-    if !in_feet_bounds(target.y) || !is_free(ctx.world, target) {
-        return Err(WorldEditError::OutOfBounds(target));
-    }
-    teleport(ctx, pose, target)
+    None
 }
 
 fn up(ctx: &mut CommandContext<'_>) -> Result<()> {

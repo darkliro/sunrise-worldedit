@@ -199,13 +199,13 @@ pub fn canonical_command(raw: &str) -> String {
         if matches!(rest.as_str(), "module" | "import" | "studio") {
             return format!("/{rest}");
         }
-        let double = format!("//{rest}");
-        if find(&double).is_some() {
-            return double;
-        }
         let single = format!("/{rest}");
         if find(&single).is_some() {
             return single;
+        }
+        let double = format!("//{rest}");
+        if find(&double).is_some() {
+            return double;
         }
         return double;
     }
