@@ -14,7 +14,7 @@ use sunrise_plugin_sdk::error::{SdkError, SdkResult};
 use sunrise_plugin_sdk::event::{Cancellable, EventPriority};
 use sunrise_plugin_sdk::events::player::{InteractAction, PlayerInteractEvent, PlayerQuitEvent};
 use sunrise_plugin_sdk::identity::{PlayerId, WorldId};
-use sunrise_plugin_sdk::item::MaterialId;
+use sunrise_plugin_sdk::item::{ItemStack, MaterialId};
 use sunrise_plugin_sdk::manager::{Plugin, PluginContext};
 use sunrise_plugin_sdk::plugin::{ApiVersion, CommandResult, PluginMeta};
 use sunrise_plugin_sdk::server::ServerContext;
@@ -332,7 +332,6 @@ fn run(
     let permit = SnapshotPermit { allowed: &allowed };
 
     let mut messages = Vec::new();
-    let mut response = None;
     let mut error = None;
     let handled = server.with_world(&world_id, &mut |world| {
         let mut adapter = SdkWorldAdapter { world };
@@ -348,9 +347,8 @@ fn run(
             );
             engine.set_player_facing(&player, location.yaw);
         }
-        match engine.execute(&player, input, &permit, &mut adapter, &mut messages) {
-            Ok(outcome) => response = Some(outcome),
-            Err(err) => error = Some(err),
+        if let Err(err) = engine.execute(&player, input, &permit, &mut adapter, &mut messages) {
+            error = Some(err);
         }
     });
 
@@ -360,18 +358,41 @@ fn run(
     if let Some(err) = error {
         return error_result(err);
     }
+    if input.trim() == "//wand" {
+        give_wand_item(service, actor, server);
+    }
 
-    let mut output = response
-        .map(|response| response.messages)
-        .unwrap_or_default();
-    output.extend(messages);
-    if output.is_empty() {
+    // Every reply already reached `out`; the engine's response record repeats them.
+    if messages.is_empty() {
         return CommandResult::Ok(None);
     }
-    for message in &output {
+    for message in &messages {
         sink.send_message(message);
     }
-    CommandResult::Ok(Some(output.join("\n")))
+    CommandResult::Ok(Some(messages.join("\n")))
+}
+
+fn give_wand_item(
+    service: &WorldEditSdkService,
+    actor: &CommandActor,
+    server: &mut dyn ServerContext,
+) {
+    let Some(player_id) = actor.player_id() else {
+        return;
+    };
+    let item = service.lock().wand_item.clone();
+    let Ok(material) = MaterialId::parse(&item) else {
+        return;
+    };
+    let Ok(stack) = ItemStack::new(material, 1) else {
+        return;
+    };
+    let mut stack = Some(stack);
+    server.with_player(player_id, &mut |player| {
+        if let Some(stack) = stack.take() {
+            player.inventory_mut().add_item(stack, 64);
+        }
+    });
 }
 
 fn resolve_world(actor: &CommandActor, server: &dyn ServerContext) -> Option<WorldId> {
