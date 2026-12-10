@@ -24,6 +24,7 @@ pub mod model;
 pub mod modules;
 pub mod pattern;
 pub mod schematic;
+pub mod sdk_plugin;
 pub mod studio;
 pub mod types;
 pub mod visuals;
@@ -64,6 +65,8 @@ pub use world::{
     AllowAll, AllowAllProtection, ChunkReadiness, MemoryWorld, MessageSink, ParticleSink,
     PermissionCheck, PlatformCapabilities, ProtectionCheck, WorldEditWorld, chunk_of,
 };
+
+pub use sdk_plugin::{WorldEditPlugin, WorldEditSdkService};
 
 /// Every permission node the WorldEdit command tree uses.
 pub const PERMISSIONS: &[&str] = &[
