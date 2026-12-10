@@ -110,6 +110,13 @@ impl WorldEditService {
         }
     }
 
+    /// Move module and schematic storage to `root`.
+    pub fn set_modules_root(&mut self, root: impl AsRef<Path>) {
+        let root = root.as_ref().to_path_buf();
+        self.config.modules_dir = root.clone();
+        self.modules = ModuleLibrary::new(root);
+    }
+
     pub fn execute(
         &mut self,
         player: &str,
@@ -195,15 +202,24 @@ impl WorldEditService {
         self.sessions.selection(player)
     }
 
+    /// Whether `item` is the configured wand item.
+    pub fn wand_matches(&self, item: &str) -> bool {
+        let mut wand = WandState::new();
+        wand.item_id = self.wand_item.clone();
+        wand.is_wand_item(item)
+    }
+
     /// A wand click: select `pos1` for a left click and `pos2` for a right one.
     ///
     /// Shift is passed through and recorded; the host uses it for whole-chunk
-    /// clipper selections, but a wand click still picks a corner.
+    /// clipper selections, but a wand click still picks a corner. `world` is the
+    /// dimension the click happened in.
     pub fn on_wand_click(
         &mut self,
         player: &str,
         button: ClickButton,
         pos: IVec3,
+        world: &str,
         shift: bool,
         tick: u64,
     ) -> WandAction {
@@ -218,16 +234,20 @@ impl WorldEditService {
         };
 
         let existing = self.sessions.selection(player).cloned();
-        let world_id = existing
-            .as_ref()
-            .map(|selection| selection.world_id.clone())
-            .unwrap_or_else(|| {
-                if self.last_world.is_empty() {
-                    "minecraft:overworld".to_owned()
-                } else {
-                    self.last_world.clone()
-                }
-            });
+        let world_id = if world.is_empty() {
+            existing
+                .as_ref()
+                .map(|selection| selection.world_id.clone())
+                .unwrap_or_else(|| {
+                    if self.last_world.is_empty() {
+                        "minecraft:overworld".to_owned()
+                    } else {
+                        self.last_world.clone()
+                    }
+                })
+        } else {
+            world.to_owned()
+        };
         let mut selection =
             existing.unwrap_or_else(|| CuboidSelection::new(world_id.clone(), pos, pos));
         selection.world_id = world_id;

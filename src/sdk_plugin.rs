@@ -8,9 +8,11 @@ use glam::IVec3;
 use sunrise_plugin_sdk::actor::CommandActor;
 use sunrise_plugin_sdk::brigadier::ArgumentType;
 use sunrise_plugin_sdk::command::{ArgSpec, CommandSpec};
-use sunrise_plugin_sdk::error::SdkResult;
-use sunrise_plugin_sdk::event::EventPriority;
-use sunrise_plugin_sdk::events::player::PlayerQuitEvent;
+use sunrise_plugin_sdk::component::Component;
+use sunrise_plugin_sdk::entity::EquipmentSlot;
+use sunrise_plugin_sdk::error::{SdkError, SdkResult};
+use sunrise_plugin_sdk::event::{Cancellable, EventPriority};
+use sunrise_plugin_sdk::events::player::{InteractAction, PlayerInteractEvent, PlayerQuitEvent};
 use sunrise_plugin_sdk::identity::{PlayerId, WorldId};
 use sunrise_plugin_sdk::item::MaterialId;
 use sunrise_plugin_sdk::manager::{Plugin, PluginContext};
@@ -21,7 +23,8 @@ use sunrise_plugin_sdk::world::{BlockState as SdkBlockState, World as SdkWorld};
 
 use crate::commands::{Permit, WorldEditService};
 use crate::error::WorldEditError;
-use crate::types::{BuiltinMaskContext, MaskContext, Nbt, ParsedState};
+use crate::types::{BuiltinMaskContext, CuboidSelection, MaskContext, Nbt, ParsedState};
+use crate::wand::{ClickButton, WandAction};
 use crate::world::WorldEditWorld;
 
 /// The plugin manifest name used by the SDK manager.
@@ -41,6 +44,43 @@ impl WorldEditSdkService {
 
     fn lock(&self) -> MutexGuard<'_, WorldEditService> {
         self.engine.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Point module and schematic storage at `root`, creating it if needed.
+    pub fn relocate_storage(&self, root: impl AsRef<Path>) -> std::io::Result<()> {
+        let root = root.as_ref();
+        std::fs::create_dir_all(root)?;
+        self.lock().set_modules_root(root);
+        Ok(())
+    }
+
+    /// The directory modules and schematics are read from and written to.
+    pub fn storage_root(&self) -> std::path::PathBuf {
+        self.lock().modules.root().to_path_buf()
+    }
+
+    /// Whether `item` is the configured wand item.
+    pub fn is_wand_item(&self, item: &str) -> bool {
+        self.lock().wand_matches(item)
+    }
+
+    /// The player's current selection, if any.
+    pub fn selection(&self, player: PlayerId) -> Option<CuboidSelection> {
+        self.lock().selection(&player_key(player)).cloned()
+    }
+
+    /// Record a wand click and apply the resulting corner to the selection.
+    pub fn wand_click(
+        &self,
+        player: PlayerId,
+        button: ClickButton,
+        pos: IVec3,
+        world: &str,
+        shift: bool,
+        tick: u64,
+    ) -> WandAction {
+        self.lock()
+            .on_wand_click(&player_key(player), button, pos, world, shift, tick)
     }
 
     /// Whether `player` currently holds a selection.
@@ -126,12 +166,19 @@ impl Plugin for WorldEditPlugin {
     }
 
     fn on_enable(&mut self, ctx: &mut PluginContext<'_>) -> SdkResult<()> {
+        let data_dir = ctx.data_dir();
+        self.service.relocate_storage(&data_dir).map_err(|error| {
+            SdkError::PluginError(format!("create data dir {}: {error}", data_dir.display()))
+        })?;
+
         ctx.register_service(Arc::clone(&self.service))?;
 
         let service = Arc::clone(&self.service);
         ctx.subscribe::<PlayerQuitEvent>(EventPriority::Normal, move |event, _server| {
             service.on_quit(event.player);
         });
+
+        subscribe_wand(ctx, Arc::clone(&self.service));
 
         register_commands(ctx, Arc::clone(&self.service))
     }
@@ -140,6 +187,64 @@ impl Plugin for WorldEditPlugin {
         self.service.shutdown();
         Ok(())
     }
+}
+
+fn subscribe_wand(ctx: &mut PluginContext<'_>, service: Arc<WorldEditSdkService>) {
+    ctx.subscribe_cancellable::<PlayerInteractEvent>(
+        EventPriority::High,
+        false,
+        move |event, server| handle_wand_interact(&service, event, server),
+    );
+}
+
+/// Turn a wand click into a selection corner and swallow the interaction.
+fn handle_wand_interact(
+    service: &WorldEditSdkService,
+    event: &mut PlayerInteractEvent,
+    server: &mut dyn ServerContext,
+) {
+    if event.hand != EquipmentSlot::Hand {
+        return;
+    }
+    let button = match event.action {
+        InteractAction::LeftClickBlock => ClickButton::Left,
+        InteractAction::RightClickBlock => ClickButton::Right,
+        _ => return,
+    };
+    let Some(pos) = event.clicked_block else {
+        return;
+    };
+    let Some(item) = event.item.as_ref() else {
+        return;
+    };
+    if !service.is_wand_item(&item.material.key().to_string()) {
+        return;
+    }
+
+    let world = event.world.as_str().to_owned();
+    let tick = server.scheduler_mut().current_tick();
+    let action = service.wand_click(
+        event.player,
+        button,
+        IVec3::new(pos.x, pos.y, pos.z),
+        &world,
+        false,
+        tick,
+    );
+    let (label, corner) = match action {
+        WandAction::SetPos1(corner) => ("First position", corner),
+        WandAction::SetPos2(corner) => ("Second position", corner),
+        WandAction::Ignored => return,
+    };
+
+    let message = Component::text(format!(
+        "{label} set to ({}, {}, {})",
+        corner.x, corner.y, corner.z
+    ));
+    server.with_player(event.player, &mut |player| {
+        player.send_component(&message);
+    });
+    event.set_cancelled(true);
 }
 
 fn register_commands(
