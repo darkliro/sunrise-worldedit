@@ -16,7 +16,7 @@ use sunrise_plugin_sdk::events::player::{InteractAction, PlayerInteractEvent, Pl
 use sunrise_plugin_sdk::identity::{PlayerId, WorldId};
 use sunrise_plugin_sdk::item::MaterialId;
 use sunrise_plugin_sdk::manager::{Plugin, PluginContext};
-use sunrise_plugin_sdk::plugin::{CommandResult, PluginMeta};
+use sunrise_plugin_sdk::plugin::{ApiVersion, CommandResult, PluginMeta};
 use sunrise_plugin_sdk::server::ServerContext;
 use sunrise_plugin_sdk::spatial::{BlockPos, ChunkPos};
 use sunrise_plugin_sdk::world::{BlockState as SdkBlockState, World as SdkWorld};
@@ -144,7 +144,8 @@ impl WorldEditPlugin {
 
     pub fn with_service(service: Arc<WorldEditSdkService>) -> Self {
         Self {
-            meta: PluginMeta::new(PLUGIN_NAME, env!("CARGO_PKG_VERSION")),
+            meta: PluginMeta::new(PLUGIN_NAME, env!("CARGO_PKG_VERSION"))
+                .with_api_version(ApiVersion::new(3, 5)),
             service,
         }
     }
