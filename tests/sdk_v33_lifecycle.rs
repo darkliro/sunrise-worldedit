@@ -3,7 +3,7 @@
 use sunrise_plugin_sdk::actor::{CommandActor, VecMessageSink};
 use sunrise_plugin_sdk::entity::EquipmentSlot;
 use sunrise_plugin_sdk::error::{SdkError, SdkResult};
-use sunrise_plugin_sdk::event::{Cancellable, dispatch_event};
+use sunrise_plugin_sdk::event::{Cancellable, dispatch_event, dispatch_event_observe};
 use sunrise_plugin_sdk::events::player::{
     EventResult, InteractAction, PlayerInteractEvent, PlayerQuitEvent,
 };
@@ -139,7 +139,7 @@ fn worldedit_plugin_boots_serves_commands_and_tears_down() -> SdkResult<()> {
         "feedback: {feedback}"
     );
 
-    dispatch_event(
+    dispatch_event_observe(
         &mut host,
         &mut PlayerQuitEvent {
             player,
