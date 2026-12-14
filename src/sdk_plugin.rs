@@ -1,4 +1,4 @@
-//! `sunrise-plugin-sdk` v3.3.0 host binding for the WorldEdit engine.
+//! `sunrise-plugin-sdk` v5.0.0 host binding for the WorldEdit engine.
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
@@ -130,7 +130,7 @@ fn player_key(player: PlayerId) -> String {
     player.to_string()
 }
 
-/// `sunrise-plugin-sdk` v3.3.0 descriptor for `sunrise-worldedit`.
+/// `sunrise-plugin-sdk` v5.0.0 descriptor for `sunrise-worldedit`.
 pub struct WorldEditPlugin {
     meta: PluginMeta,
     service: Arc<WorldEditSdkService>,
@@ -145,7 +145,7 @@ impl WorldEditPlugin {
     pub fn with_service(service: Arc<WorldEditSdkService>) -> Self {
         Self {
             meta: PluginMeta::new(PLUGIN_NAME, env!("CARGO_PKG_VERSION"))
-                .with_api_version(ApiVersion::new(4, 0)),
+                .with_api_version(ApiVersion::new(5, 0)),
             service,
         }
     }

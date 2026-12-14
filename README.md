@@ -2,7 +2,7 @@
 
 A first-party, protocol-independent WorldEdit 7.4 parity engine for
 [Sunrise](https://github.com/sunrise-org/sunrise) servers, packaged as a
-[`sunrise-plugin-sdk`](https://github.com/darkliro/sunrise-plugin-sdk) v3.5.0
+[`sunrise-plugin-sdk`](https://github.com/darkliro/sunrise-plugin-sdk) v5.0.0
 plugin.
 
 The crate is split into a pure editing engine ([`types`](src/types.rs),
@@ -39,13 +39,13 @@ writes.
 Known behavioural gaps are tracked per topic in the ledger's `notes` field; the
 ledger is the source of truth, not this summary.
 
-## `sunrise-plugin-sdk` v3.5.0 integration
+## `sunrise-plugin-sdk` 5.0.0 integration
 
 [`src/sdk_plugin.rs`](src/sdk_plugin.rs) is the host binding:
 
 - **`WorldEditPlugin`** implements `sunrise_plugin_sdk::manager::Plugin` and
   declares `PluginMeta::new("sunrise-worldedit", …)` with
-  `ApiVersion::new(3, 5)`, so the server negotiates the v3.5.0 ABI.
+  `ApiVersion::new(5, 0)`, so the server negotiates the 5.0.0 ABI.
 - **`WorldEditSdkService`** is a thread-safe facade over the engine
   (`Mutex<WorldEditService>`) that the plugin registers with
   `PluginContext::register_service`, so other plugins and host code can reach
@@ -103,7 +103,7 @@ Add the SDK and the engine, then register the plugin with a host:
 ```toml
 [dependencies]
 sunrise-worldedit = { path = "../sunrise-worldedit" }
-sunrise-plugin-sdk = { git = "https://github.com/darkliro/sunrise-plugin-sdk", tag = "v3.5.0" }
+sunrise-plugin-sdk = { git = "https://github.com/darkliro/sunrise-plugin-sdk", tag = "v5.0.0" }
 ```
 
 ```rust
