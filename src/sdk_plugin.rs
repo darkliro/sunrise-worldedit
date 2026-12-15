@@ -1,11 +1,12 @@
 //! `sunrise-plugin-sdk` v5.0.0 host binding for the WorldEdit engine.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use glam::{IVec3, Vec3};
 use sunrise_plugin_sdk::actor::CommandActor;
+use sunrise_plugin_sdk::capabilities::{BatchHost, BatchOptions, BatchOwner, BatchRegion};
 use sunrise_plugin_sdk::brigadier::ArgumentType;
 use sunrise_plugin_sdk::command::{ArgSpec, CommandSpec};
 use sunrise_plugin_sdk::component::Component;
@@ -24,7 +25,7 @@ use sunrise_plugin_sdk::world::{BlockState as SdkBlockState, World as SdkWorld};
 
 use crate::commands::{Permit, WorldEditService};
 use crate::error::WorldEditError;
-use crate::types::{BuiltinMaskContext, CuboidSelection, MaskContext, Nbt, ParsedState};
+use crate::types::{BlockChange, BuiltinMaskContext, CuboidSelection, MaskContext, Nbt, ParsedState};
 use crate::wand::{ClickButton, WandAction};
 use crate::world::{ParticleSink, WorldEditWorld};
 
@@ -40,17 +41,47 @@ pub const PLUGIN_NAME: &str = "sunrise-worldedit";
 /// Thread-safe facade over [`WorldEditService`] shared with the command handlers.
 pub struct WorldEditSdkService {
     engine: Mutex<WorldEditService>,
+    batch_owner: Mutex<Option<BatchOwner>>,
 }
 
 impl WorldEditSdkService {
     pub fn new(modules_root: impl AsRef<Path>) -> Self {
         Self {
             engine: Mutex::new(WorldEditService::new(modules_root)),
+            batch_owner: Mutex::new(None),
         }
     }
 
     fn lock(&self) -> MutexGuard<'_, WorldEditService> {
         self.engine.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn adopt_batch_host(&self, owner: BatchOwner) {
+        *self.batch_owner.lock().unwrap_or_else(PoisonError::into_inner) = Some(owner);
+    }
+
+    fn clear_batch_host(&self) {
+        *self.batch_owner.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
+    fn batch_owner(&self) -> Option<BatchOwner> {
+        self.batch_owner
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn release_batch_host(&self, server: &mut dyn ServerContext) {
+        let owner = self
+            .batch_owner
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(owner) = owner
+            && let Some(host) = server.batch_host()
+        {
+            let _ = host.revoke_batches(&owner);
+        }
     }
 
     /// Point module and schematic storage at `root`, creating it if needed.
@@ -122,16 +153,33 @@ impl WorldEditSdkService {
                 .collect()
         };
         let tick = server.scheduler_mut().current_tick();
+        let batch_owner = self.batch_owner();
         for world_id in worlds {
             let Ok(id) = WorldId::new(world_id) else {
                 continue;
             };
+            let mut staged = if batch_owner.is_some() && server.batch_host().is_some() {
+                Some(HashMap::new())
+            } else {
+                None
+            };
             server.with_world(&id, &mut |world| {
-                let mut adapter = SdkWorldAdapter { world };
                 let mut engine = self.lock();
                 let mut sink = NoopParticles;
-                let _ = engine.tick_world_reporting(tick, &mut adapter, &mut sink, |_, _| {});
+                if let Some(staged) = staged.as_mut() {
+                    let mut adapter = SdkStagedAdapter { world, staged };
+                    let _ = engine.tick_world_reporting(tick, &mut adapter, &mut sink, |_, _| {});
+                } else {
+                    let mut adapter = SdkWorldAdapter { world };
+                    let _ = engine.tick_world_reporting(tick, &mut adapter, &mut sink, |_, _| {});
+                }
             });
+            if let (Some(owner), Some(staged)) = (batch_owner.as_ref(), staged.as_ref())
+                && !staged.is_empty()
+                && let Some(host) = server.batch_host()
+            {
+                let _ = flush_batch(host, owner, id, staged);
+            }
         }
     }
 
@@ -208,6 +256,11 @@ impl Plugin for WorldEditPlugin {
         })?;
 
         ctx.register_service(Arc::clone(&self.service))?;
+        if ctx.server().batch_host().is_some() {
+            self.service.adopt_batch_host(ctx.batch_owner());
+        } else {
+            self.service.clear_batch_host();
+        }
 
         let service = Arc::clone(&self.service);
         ctx.subscribe::<PlayerQuitEvent>(EventPriority::Normal, move |event, _server| {
@@ -234,6 +287,7 @@ impl Plugin for WorldEditPlugin {
             let owner = ctx.folia_owner();
             let _ = ctx.server().global_scheduler_mut().cancel(&owner, task);
         }
+        self.service.release_batch_host(ctx.server());
         self.service.shutdown();
         Ok(())
     }
@@ -380,10 +434,15 @@ fn run(
         .collect();
     let permit = SnapshotPermit { allowed: &allowed };
 
+    let batch_owner = service.batch_owner();
+    let mut staged = if batch_owner.is_some() && server.batch_host().is_some() {
+        Some(HashMap::new())
+    } else {
+        None
+    };
     let mut messages = Vec::new();
     let mut error = None;
     let handled = server.with_world(&world_id, &mut |world| {
-        let mut adapter = SdkWorldAdapter { world };
         let mut engine = service.lock();
         if let Some(location) = &location {
             engine.set_player_pose(
@@ -396,7 +455,14 @@ fn run(
             );
             engine.set_player_facing(&player, location.yaw);
         }
-        if let Err(err) = engine.execute(&player, input, &permit, &mut adapter, &mut messages) {
+        let result = if let Some(staged) = staged.as_mut() {
+            let mut adapter = SdkStagedAdapter { world, staged };
+            engine.execute(&player, input, &permit, &mut adapter, &mut messages)
+        } else {
+            let mut adapter = SdkWorldAdapter { world };
+            engine.execute(&player, input, &permit, &mut adapter, &mut messages)
+        };
+        if let Err(err) = result {
             error = Some(err);
         }
     });
@@ -406,6 +472,16 @@ fn run(
     }
     if let Some(err) = error {
         return error_result(err);
+    }
+    if let (Some(owner), Some(staged)) = (batch_owner.as_ref(), staged.as_ref())
+        && !staged.is_empty()
+    {
+        let Some(host) = server.batch_host() else {
+            return CommandResult::Error("batch host unavailable".to_owned());
+        };
+        if let Err(err) = flush_batch(host, owner, world_id, staged) {
+            return CommandResult::Error(err.to_string());
+        }
     }
     if input.trim() == "//wand" {
         give_wand_item(service, actor, server);
@@ -507,11 +583,7 @@ impl WorldEditWorld for SdkWorldAdapter<'_> {
     }
 
     fn set_block(&mut self, pos: IVec3, state: &str, _nbt: Option<&Nbt>) -> crate::Result<()> {
-        let parsed = crate::pattern::parse_block_state(state)?;
-        let material = MaterialId::parse(&parsed.name)
-            .map_err(|err| WorldEditError::Parse(err.to_string()))?;
-        let mut sdk_state = SdkBlockState::new(material);
-        sdk_state.properties = parsed.properties;
+        let sdk_state = parse_sdk_state(state)?;
         self.world
             .set_block(block_pos(pos), sdk_state)
             .map_err(|err| WorldEditError::Io(err.to_string()))
@@ -520,6 +592,104 @@ impl WorldEditWorld for SdkWorldAdapter<'_> {
     fn is_chunk_loaded(&self, chunk: (i32, i32)) -> bool {
         self.world.is_chunk_loaded(ChunkPos::new(chunk.0, chunk.1))
     }
+}
+
+struct SdkStagedAdapter<'a> {
+    world: &'a mut dyn SdkWorld,
+    staged: &'a mut HashMap<IVec3, SdkBlockState>,
+}
+
+impl MaskContext for SdkStagedAdapter<'_> {
+    fn has_tag(&self, state: &ParsedState, tag: &str) -> bool {
+        BuiltinMaskContext.has_tag(state, tag)
+    }
+
+    fn is_solid(&self, state: &ParsedState) -> Option<bool> {
+        BuiltinMaskContext.is_solid(state)
+    }
+
+    fn is_liquid(&self, state: &ParsedState) -> Option<bool> {
+        BuiltinMaskContext.is_liquid(state)
+    }
+
+    fn is_opaque(&self, state: &ParsedState) -> Option<bool> {
+        BuiltinMaskContext.is_opaque(state)
+    }
+}
+
+impl WorldEditWorld for SdkStagedAdapter<'_> {
+    fn world_id(&self) -> &str {
+        self.world.id().as_str()
+    }
+
+    fn block_state(&self, pos: IVec3) -> Option<String> {
+        if let Some(state) = self.staged.get(&pos) {
+            return Some(canonical_state(state));
+        }
+        Some(canonical_state(&self.world.get_block(block_pos(pos))))
+    }
+
+    fn block_nbt(&self, _pos: IVec3) -> Option<Nbt> {
+        None
+    }
+
+    fn set_block(&mut self, pos: IVec3, state: &str, _nbt: Option<&Nbt>) -> crate::Result<()> {
+        let parsed = parse_sdk_state(state)?;
+        self.staged.insert(pos, parsed);
+        Ok(())
+    }
+
+    fn write_batch(&mut self, changes: &[BlockChange]) -> crate::Result<usize> {
+        for change in changes {
+            let state = change
+                .after
+                .as_ref()
+                .map(|block| block.state.as_str())
+                .unwrap_or("minecraft:air");
+            let parsed = parse_sdk_state(state)?;
+            self.staged.insert(change.pos, parsed);
+        }
+        Ok(changes.len())
+    }
+
+    fn is_chunk_loaded(&self, chunk: (i32, i32)) -> bool {
+        self.world.is_chunk_loaded(ChunkPos::new(chunk.0, chunk.1))
+    }
+}
+
+fn parse_sdk_state(state: &str) -> crate::Result<SdkBlockState> {
+    let parsed = crate::pattern::parse_block_state(state)?;
+    let material = MaterialId::parse(&parsed.name)
+        .map_err(|err| WorldEditError::Parse(err.to_string()))?;
+    let mut sdk_state = SdkBlockState::new(material);
+    sdk_state.properties = parsed.properties;
+    Ok(sdk_state)
+}
+
+fn flush_batch(
+    host: &mut dyn BatchHost,
+    owner: &BatchOwner,
+    world_id: WorldId,
+    staged: &HashMap<IVec3, SdkBlockState>,
+) -> SdkResult<()> {
+    let mut positions = staged.keys();
+    let Some(first) = positions.next() else {
+        return Ok(());
+    };
+    let (mut min, mut max) = (*first, *first);
+    for pos in positions {
+        min = min.min(*pos);
+        max = max.max(*pos);
+    }
+    let region = BatchRegion::new(world_id, block_pos(min), block_pos(max))?;
+    let mut options = BatchOptions::default();
+    options.replace_block_entities = true;
+    let mut handle = host.open_batch(owner, region, options)?;
+    for (pos, state) in staged {
+        handle.set_block(block_pos(*pos), state.clone())?;
+    }
+    host.flush_batch(owner, handle)?;
+    Ok(())
 }
 
 fn block_pos(pos: IVec3) -> BlockPos {
