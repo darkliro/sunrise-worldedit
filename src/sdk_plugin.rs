@@ -4,7 +4,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use glam::IVec3;
+use glam::{IVec3, Vec3};
 use sunrise_plugin_sdk::actor::CommandActor;
 use sunrise_plugin_sdk::brigadier::ArgumentType;
 use sunrise_plugin_sdk::command::{ArgSpec, CommandSpec};
@@ -13,6 +13,7 @@ use sunrise_plugin_sdk::entity::EquipmentSlot;
 use sunrise_plugin_sdk::error::{SdkError, SdkResult};
 use sunrise_plugin_sdk::event::{Cancellable, EventPriority};
 use sunrise_plugin_sdk::events::player::{InteractAction, PlayerInteractEvent, PlayerQuitEvent};
+use sunrise_plugin_sdk::folia::FoliaTaskId;
 use sunrise_plugin_sdk::identity::{PlayerId, WorldId};
 use sunrise_plugin_sdk::item::{ItemStack, MaterialId};
 use sunrise_plugin_sdk::manager::{Plugin, PluginContext};
@@ -25,7 +26,13 @@ use crate::commands::{Permit, WorldEditService};
 use crate::error::WorldEditError;
 use crate::types::{BuiltinMaskContext, CuboidSelection, MaskContext, Nbt, ParsedState};
 use crate::wand::{ClickButton, WandAction};
-use crate::world::WorldEditWorld;
+use crate::world::{ParticleSink, WorldEditWorld};
+
+struct NoopParticles;
+
+impl ParticleSink for NoopParticles {
+    fn particle(&mut self, _kind: &str, _pos: Vec3) {}
+}
 
 /// The plugin manifest name used by the SDK manager.
 pub const PLUGIN_NAME: &str = "sunrise-worldedit";
@@ -102,6 +109,32 @@ impl WorldEditSdkService {
         self.lock().on_disconnect(&player_key(player));
     }
 
+    pub fn tick(&self, server: &mut dyn ServerContext) {
+        let worlds: BTreeSet<String> = {
+            let engine = self.lock();
+            if engine.pending.is_empty() {
+                return;
+            }
+            engine
+                .pending
+                .iter()
+                .map(|edit| edit.job.history.world_id.clone())
+                .collect()
+        };
+        let tick = server.scheduler_mut().current_tick();
+        for world_id in worlds {
+            let Ok(id) = WorldId::new(world_id) else {
+                continue;
+            };
+            server.with_world(&id, &mut |world| {
+                let mut adapter = SdkWorldAdapter { world };
+                let mut engine = self.lock();
+                let mut sink = NoopParticles;
+                let _ = engine.tick_world_reporting(tick, &mut adapter, &mut sink, |_, _| {});
+            });
+        }
+    }
+
     /// Drop all sessions, caches and queued edits.
     pub fn shutdown(&self) {
         let mut engine = self.lock();
@@ -134,6 +167,7 @@ fn player_key(player: PlayerId) -> String {
 pub struct WorldEditPlugin {
     meta: PluginMeta,
     service: Arc<WorldEditSdkService>,
+    tick_task: Option<FoliaTaskId>,
 }
 
 impl WorldEditPlugin {
@@ -147,6 +181,7 @@ impl WorldEditPlugin {
             meta: PluginMeta::new(PLUGIN_NAME, env!("CARGO_PKG_VERSION"))
                 .with_api_version(ApiVersion::new(7, 0)),
             service,
+            tick_task: None,
         }
     }
 
@@ -181,10 +216,24 @@ impl Plugin for WorldEditPlugin {
 
         subscribe_wand(ctx, Arc::clone(&self.service));
 
+        let service = Arc::clone(&self.service);
+        let owner = ctx.folia_owner();
+        let task = ctx.server().global_scheduler_mut().run_at_fixed_rate(
+            &owner,
+            1,
+            1,
+            Box::new(move |server, _handle| service.tick(server)),
+        )?;
+        self.tick_task = Some(task);
+
         register_commands(ctx, Arc::clone(&self.service))
     }
 
-    fn on_disable(&mut self, _ctx: &mut PluginContext<'_>) -> SdkResult<()> {
+    fn on_disable(&mut self, ctx: &mut PluginContext<'_>) -> SdkResult<()> {
+        if let Some(task) = self.tick_task.take() {
+            let owner = ctx.folia_owner();
+            let _ = ctx.server().global_scheduler_mut().cancel(&owner, task);
+        }
         self.service.shutdown();
         Ok(())
     }
