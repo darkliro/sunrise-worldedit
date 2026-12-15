@@ -2,7 +2,7 @@
 
 A first-party, protocol-independent WorldEdit 7.4 parity engine for
 [Sunrise](https://github.com/sunrise-org/sunrise) servers, packaged as a
-[`sunrise-plugin-sdk`](https://github.com/darkliro/sunrise-plugin-sdk) v5.0.0
+[`sunrise-plugin-sdk`](https://github.com/darkliro/sunrise-plugin-sdk) 8.1.2
 plugin.
 
 The crate is split into a pure editing engine ([`types`](src/types.rs),
@@ -39,18 +39,30 @@ writes.
 Known behavioural gaps are tracked per topic in the ledger's `notes` field; the
 ledger is the source of truth, not this summary.
 
-## `sunrise-plugin-sdk` 5.0.0 integration
+## `sunrise-plugin-sdk` 8.1.2 integration
 
 [`src/sdk_plugin.rs`](src/sdk_plugin.rs) is the host binding:
 
 - **`WorldEditPlugin`** implements `sunrise_plugin_sdk::manager::Plugin` and
   declares `PluginMeta::new("sunrise-worldedit", …)` with
-  `ApiVersion::new(5, 0)`, so the server negotiates the 5.0.0 ABI.
+  `ApiVersion::new(8, 0)`, so the server negotiates the 8.x ABI used by SDK
+  8.1.2.
 - **`WorldEditSdkService`** is a thread-safe facade over the engine
   (`Mutex<WorldEditService>`) that the plugin registers with
   `PluginContext::register_service`, so other plugins and host code can reach
   `selection`, `wand_click`, `has_selection`, `session_count`, `on_quit`,
   `storage_root`, `relocate_storage` and `shutdown`.
+- **`BatchHost`** is adopted on enable when the server exposes the batch
+  capability. Block edits are staged into a per-world batch and committed with
+  `open_batch`/`flush_batch`; hosts without a `BatchHost` fall back to direct
+  world writes. `on_disable` revokes the stored batch owner so no staged batch
+  survives teardown.
+- **`WorldUuid` safety** tracks each world's resolved UUID (from
+  `ChunkWorldHost::world_uuid`, falling back to the deterministic
+  `WorldUuid::for_world_id`) on enable and for worlds first touched by an edit.
+  Edits, undo and redo are rejected when a world's current UUID no longer
+  matches the recorded UUID, preventing writes into a renamed or reloaded
+  world; the tracked UUIDs are cleared in `on_disable`.
 - **`PlayerInteractEvent`** is subscribed at `EventPriority::High` as a
   cancellable handler. A left click on a block with the wand item in the main
   hand sets position 1, a right click sets position 2; the handler reports the
@@ -60,8 +72,9 @@ ledger is the source of truth, not this summary.
 - **`PlayerQuitEvent`** is subscribed at `EventPriority::Normal` and drops the
   disconnecting player's selections, clipboards, history, brushes and wand
   state.
-- **`on_enable`** creates and relocates storage to `ctx.data_dir()`;
-  **`on_disable`** shuts the service down and clears per-player state.
+- **`on_enable`** creates and relocates storage to `ctx.data_dir()` and tracks
+  the loaded worlds' UUIDs; **`on_disable`** revokes batch ownership, clears
+  world UUID tracking and shuts the service down with its per-player state.
 
 ## Command surface
 
@@ -103,7 +116,7 @@ Add the SDK and the engine, then register the plugin with a host:
 ```toml
 [dependencies]
 sunrise-worldedit = { path = "../sunrise-worldedit" }
-sunrise-plugin-sdk = { git = "https://github.com/darkliro/sunrise-plugin-sdk", tag = "v5.0.0" }
+sunrise-plugin-sdk = { git = "https://github.com/darkliro/sunrise-plugin-sdk", tag = "v8.1.2" }
 ```
 
 ```rust

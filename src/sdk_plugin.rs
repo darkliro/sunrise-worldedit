@@ -1,4 +1,4 @@
-//! `sunrise-plugin-sdk` v5.0.0 host binding for the WorldEdit engine.
+//! `sunrise-plugin-sdk` 8.1.2 host binding for the WorldEdit engine.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
@@ -21,7 +21,7 @@ use sunrise_plugin_sdk::manager::{Plugin, PluginContext};
 use sunrise_plugin_sdk::plugin::{ApiVersion, CommandResult, PluginMeta};
 use sunrise_plugin_sdk::server::ServerContext;
 use sunrise_plugin_sdk::spatial::{BlockPos, ChunkPos};
-use sunrise_plugin_sdk::world::{BlockState as SdkBlockState, World as SdkWorld};
+use sunrise_plugin_sdk::world::{BlockState as SdkBlockState, World as SdkWorld, WorldUuid};
 
 use crate::commands::{Permit, WorldEditService};
 use crate::error::WorldEditError;
@@ -42,6 +42,7 @@ pub const PLUGIN_NAME: &str = "sunrise-worldedit";
 pub struct WorldEditSdkService {
     engine: Mutex<WorldEditService>,
     batch_owner: Mutex<Option<BatchOwner>>,
+    world_uuids: Mutex<HashMap<String, WorldUuid>>,
 }
 
 impl WorldEditSdkService {
@@ -49,11 +50,69 @@ impl WorldEditSdkService {
         Self {
             engine: Mutex::new(WorldEditService::new(modules_root)),
             batch_owner: Mutex::new(None),
+            world_uuids: Mutex::new(HashMap::new()),
         }
     }
 
     fn lock(&self) -> MutexGuard<'_, WorldEditService> {
         self.engine.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn world_uuids(&self) -> MutexGuard<'_, HashMap<String, WorldUuid>> {
+        self.world_uuids
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn current_world_uuid(server: &mut dyn ServerContext, world_id: &WorldId) -> WorldUuid {
+        let host_uuid = server
+            .chunk_world_host()
+            .and_then(|host| host.world_uuid(world_id));
+        resolve_world_uuid(host_uuid, world_id)
+    }
+
+    fn track_server_worlds(&self, server: &mut dyn ServerContext) {
+        let ids = server.world_ids();
+        let mut tracked = self.world_uuids();
+        for id in ids {
+            let uuid = Self::current_world_uuid(server, &id);
+            tracked.insert(id.key().to_owned(), uuid);
+        }
+    }
+
+    fn check_world_uuid(
+        &self,
+        server: &mut dyn ServerContext,
+        world_id: &WorldId,
+    ) -> Result<WorldUuid, String> {
+        let current = Self::current_world_uuid(server, world_id);
+        let mut tracked = self.world_uuids();
+        if let Some(recorded) = tracked.get(world_id.key()) {
+            if *recorded != current {
+                return Err(format!(
+                    "world '{}' UUID changed from {recorded} to {current}; refusing edit into a mismatched world",
+                    world_id.key()
+                ));
+            }
+            return Ok(*recorded);
+        }
+        tracked.insert(world_id.key().to_owned(), current);
+        Ok(current)
+    }
+
+    fn clear_world_uuids(&self) {
+        self.world_uuids().clear();
+    }
+
+    /// The tracked UUID for `world`, once resolved from the host or its deterministic fallback.
+    pub fn world_uuid(&self, world: &str) -> Option<WorldUuid> {
+        WorldId::new(world)
+            .ok()
+            .and_then(|id| self.world_uuids().get(id.key()).copied())
+    }
+
+    pub fn tracked_world_uuids(&self) -> HashMap<String, WorldUuid> {
+        self.world_uuids().clone()
     }
 
     fn adopt_batch_host(&self, owner: BatchOwner) {
@@ -155,9 +214,15 @@ impl WorldEditSdkService {
         let tick = server.scheduler_mut().current_tick();
         let batch_owner = self.batch_owner();
         for world_id in worlds {
-            let Ok(id) = WorldId::new(world_id) else {
+            let Ok(id) = WorldId::new(world_id.clone()) else {
                 continue;
             };
+            if self.check_world_uuid(server, &id).is_err() {
+                self.lock()
+                    .pending
+                    .retain(|edit| edit.job.history.world_id != world_id);
+                continue;
+            }
             let mut staged = if batch_owner.is_some() && server.batch_host().is_some() {
                 Some(HashMap::new())
             } else {
@@ -211,7 +276,7 @@ fn player_key(player: PlayerId) -> String {
     player.to_string()
 }
 
-/// `sunrise-plugin-sdk` v5.0.0 descriptor for `sunrise-worldedit`.
+/// `sunrise-plugin-sdk` 8.1.2 descriptor for `sunrise-worldedit`.
 pub struct WorldEditPlugin {
     meta: PluginMeta,
     service: Arc<WorldEditSdkService>,
@@ -261,6 +326,7 @@ impl Plugin for WorldEditPlugin {
         } else {
             self.service.clear_batch_host();
         }
+        self.service.track_server_worlds(ctx.server());
 
         let service = Arc::clone(&self.service);
         ctx.subscribe::<PlayerQuitEvent>(EventPriority::Normal, move |event, _server| {
@@ -288,6 +354,7 @@ impl Plugin for WorldEditPlugin {
             let _ = ctx.server().global_scheduler_mut().cancel(&owner, task);
         }
         self.service.release_batch_host(ctx.server());
+        self.service.clear_world_uuids();
         self.service.shutdown();
         Ok(())
     }
@@ -422,6 +489,9 @@ fn run(
     let Some(world_id) = resolve_world(actor, server) else {
         return CommandResult::Error("no world is available".to_owned());
     };
+    if let Err(error) = service.check_world_uuid(server, &world_id) {
+        return CommandResult::Error(error);
+    }
     let player = actor
         .player_id()
         .map(player_key)
@@ -692,6 +762,10 @@ fn flush_batch(
     Ok(())
 }
 
+fn resolve_world_uuid(host_uuid: Option<WorldUuid>, world_id: &WorldId) -> WorldUuid {
+    host_uuid.unwrap_or_else(|| WorldUuid::for_world_id(world_id))
+}
+
 fn block_pos(pos: IVec3) -> BlockPos {
     BlockPos::new(pos.x, pos.y, pos.z)
 }
@@ -711,4 +785,20 @@ fn canonical_state(state: &SdkBlockState) -> String {
         text.push(']');
     }
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolve_world_uuid_falls_back_to_deterministic_world_id_uuid() {
+        let world = WorldId::new("overworld").unwrap();
+        assert_eq!(
+            resolve_world_uuid(None, &world),
+            WorldUuid::for_world_id(&world)
+        );
+        let host_uuid = WorldUuid::new(0x1234_5678_9abc_def0);
+        assert_eq!(resolve_world_uuid(Some(host_uuid), &world), host_uuid);
+    }
 }
