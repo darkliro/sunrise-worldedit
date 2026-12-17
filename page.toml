@@ -1,0 +1,34 @@
+name = "Sunrise WorldEdit"
+summary = "WorldEdit 7.4-compatible clean-room editing engine with selections, schematics, brushes and history for Sunrise."
+description = """
+Clean-room WorldEdit 7.4-compatible editing engine for Sunrise servers with zero upstream Java code.
+
+## Features
+
+- Selections, wand, regions, clipboard, schematics, brushes, super-pickaxe, tools, snapshots and scripting
+- 281 registered command spellings across 188 documented topics, reachable through `/worldedit` and `/we`
+- `WorldEditService` for selections, wand clicks, history and storage control
+- `BatchHost` batch commits with `WorldUuid` safety and player disconnect cleanup
+- Persistent module library at the plugin data directory
+
+## Commands
+
+- `/worldedit <command>` (`/we`) — umbrella entry point for `//set`, `//copy`, `//paste`, `//undo`, `//schem` and the rest
+- `/pos1`, `/pos2`, `/wand`, `/undo` — shortcuts
+- `sunrise.worldedit.*` permission nodes
+
+## Requirements
+
+- Sunrise server with Plugin SDK 8.x (API 0.2), server side
+- Permissions for the command surface
+"""
+authors = ["darkliro"]
+license = "MIT"
+homepage = "https://github.com/darkliro/sunrise-worldedit"
+issues = "https://github.com/darkliro/sunrise-worldedit/issues"
+icon = "icon.png"
+categories = ["worldgen", "utility"]
+
+[[screenshots]]
+path = "overview.png"
+caption = "Sunrise WorldEdit overview"
