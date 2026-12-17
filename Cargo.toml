@@ -4,7 +4,10 @@ version = "0.1.0"
 edition = "2024"
 license = "PolyForm-Shield-1.0.0"
 rust-version = "1.95"
-description = "A first-party, modular WorldEdit-parity engine for Sunrise servers"
+description = "A first-party, modular WorldEdit-compatible engine for Sunrise servers"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 glam = { version = "0.30", features = ["serde"] }
@@ -14,7 +17,7 @@ flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] 
 toml = "1.1"
 sunrise-core = { git = "https://github.com/sunrise-org/sunrise", rev = "826b327b6cf" }
 sunrise-world = { git = "https://github.com/sunrise-org/sunrise", rev = "826b327b6cf" }
-sunrise-plugin-sdk = { path = "../sunrise-plugin-sdk", version = "8.1.2" }
+sunrise-plugin-sdk = { git = "https://github.com/darkliro/sunrise-plugin-sdk", tag = "v8.1.2" }
 
 [dev-dependencies]
 tempfile = "3"

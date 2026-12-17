@@ -1,9 +1,9 @@
 # sunrise-worldedit
 
-A first-party, protocol-independent WorldEdit 7.4 parity engine for
+A first-party, protocol-independent WorldEdit 7.4-compatible engine for
 [Sunrise](https://github.com/sunrise-org/sunrise) servers, packaged as a
 [`sunrise-plugin-sdk`](https://github.com/darkliro/sunrise-plugin-sdk) 8.1.2
-plugin.
+plugin. The implementation is clean-room and contains zero upstream Java code.
 
 The crate is split into a pure editing engine ([`types`](src/types.rs),
 [`pattern`](src/pattern.rs), [`editor`](src/editor.rs),
@@ -13,9 +13,9 @@ and a host boundary ([`world`](src/world.rs)) that a server implements.
 [`wand`](src/wand.rs) drive the engine from player input; structured builds live
 in [`modules`](src/modules.rs) and [`studio`](src/studio.rs).
 
-## WorldEdit 7.4 parity
+## WorldEdit 7.4 compatibility
 
-The parity target is the 188 command topics documented in
+The compatibility target is the 188 command topics documented in
 EngineHub/WorldEditDocs `source/commands.rst`, spread over 14 categories. Every
 topic has a row in [`PARITY_LEDGER.toml`](PARITY_LEDGER.toml), and
 [`tools/parity_check.py`](tools/parity_check.py) validates the inventory, the
@@ -26,7 +26,7 @@ category counts, and that every implemented registry command has a ledger row.
 | Documented topics | 188 / 188 |
 | Implemented (`done`) | 187 |
 | Platform-only (`platform`) | 1 (`//generatebiome`) |
-| Command parity | 99.5% (weighted 99.5%) |
+| Command compatibility | 99.5% (weighted 99.5%) |
 | Categories at 100% | 13 / 14 |
 | Registered command spellings | 281 (279 WorldEdit + 2 Sunrise extras) |
 
@@ -140,7 +140,7 @@ and retain the `Arc<WorldEditSdkService>` itself.
 
 ```sh
 cargo test --locked
-cargo clippy --all-targets -- -D warnings
+cargo clippy --locked --all-targets -- -D warnings
 python3 tools/parity_check.py
 ```
 

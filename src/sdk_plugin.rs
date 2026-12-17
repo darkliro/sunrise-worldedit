@@ -200,17 +200,15 @@ impl WorldEditSdkService {
     }
 
     pub fn tick(&self, server: &mut dyn ServerContext) {
-        let worlds: BTreeSet<String> = {
-            let engine = self.lock();
-            if engine.pending.is_empty() {
-                return;
-            }
-            engine
-                .pending
-                .iter()
-                .map(|edit| edit.job.history.world_id.clone())
-                .collect()
-        };
+        let mut engine = self.lock();
+        if engine.pending.is_empty() {
+            return;
+        }
+        let worlds: BTreeSet<String> = engine
+            .pending
+            .iter()
+            .map(|edit| edit.job.history.world_id.clone())
+            .collect();
         let tick = server.scheduler_mut().current_tick();
         let batch_owner = self.batch_owner();
         for world_id in worlds {
@@ -218,7 +216,7 @@ impl WorldEditSdkService {
                 continue;
             };
             if self.check_world_uuid(server, &id).is_err() {
-                self.lock()
+                engine
                     .pending
                     .retain(|edit| edit.job.history.world_id != world_id);
                 continue;
@@ -229,7 +227,6 @@ impl WorldEditSdkService {
                 None
             };
             server.with_world(&id, &mut |world| {
-                let mut engine = self.lock();
                 let mut sink = NoopParticles;
                 if let Some(staged) = staged.as_mut() {
                     let mut adapter = SdkStagedAdapter { world, staged };
