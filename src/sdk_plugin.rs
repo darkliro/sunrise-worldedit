@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use glam::{IVec3, Vec3};
 use sunrise_plugin_sdk::actor::CommandActor;
-use sunrise_plugin_sdk::capabilities::{BatchHost, BatchOptions, BatchOwner, BatchRegion};
 use sunrise_plugin_sdk::brigadier::ArgumentType;
+use sunrise_plugin_sdk::capabilities::{BatchHost, BatchOptions, BatchOwner, BatchRegion};
 use sunrise_plugin_sdk::command::{ArgSpec, CommandSpec};
 use sunrise_plugin_sdk::component::Component;
 use sunrise_plugin_sdk::entity::EquipmentSlot;
@@ -25,7 +25,9 @@ use sunrise_plugin_sdk::world::{BlockState as SdkBlockState, World as SdkWorld, 
 
 use crate::commands::{Permit, WorldEditService};
 use crate::error::WorldEditError;
-use crate::types::{BlockChange, BuiltinMaskContext, CuboidSelection, MaskContext, Nbt, ParsedState};
+use crate::types::{
+    BlockChange, BuiltinMaskContext, CuboidSelection, MaskContext, Nbt, ParsedState,
+};
 use crate::wand::{ClickButton, WandAction};
 use crate::world::{ParticleSink, WorldEditWorld};
 
@@ -116,11 +118,17 @@ impl WorldEditSdkService {
     }
 
     fn adopt_batch_host(&self, owner: BatchOwner) {
-        *self.batch_owner.lock().unwrap_or_else(PoisonError::into_inner) = Some(owner);
+        *self
+            .batch_owner
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(owner);
     }
 
     fn clear_batch_host(&self) {
-        *self.batch_owner.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        *self
+            .batch_owner
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = None;
     }
 
     fn batch_owner(&self) -> Option<BatchOwner> {
@@ -726,8 +734,8 @@ impl WorldEditWorld for SdkStagedAdapter<'_> {
 
 fn parse_sdk_state(state: &str) -> crate::Result<SdkBlockState> {
     let parsed = crate::pattern::parse_block_state(state)?;
-    let material = MaterialId::parse(&parsed.name)
-        .map_err(|err| WorldEditError::Parse(err.to_string()))?;
+    let material =
+        MaterialId::parse(&parsed.name).map_err(|err| WorldEditError::Parse(err.to_string()))?;
     let mut sdk_state = SdkBlockState::new(material);
     sdk_state.properties = parsed.properties;
     Ok(sdk_state)

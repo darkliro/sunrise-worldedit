@@ -29,9 +29,7 @@ use sunrise_plugin_sdk::player::{MockPlayer, OfflinePlayer, Player};
 use sunrise_plugin_sdk::plugin::{CommandResult, ServiceRegistry};
 use sunrise_plugin_sdk::recipe::RecipeRegistry;
 use sunrise_plugin_sdk::scoreboard::Scoreboard;
-use sunrise_plugin_sdk::server::{
-    CommandHost, DynScheduler, PluginHost, ServerContext, TickPhase,
-};
+use sunrise_plugin_sdk::server::{CommandHost, DynScheduler, PluginHost, ServerContext, TickPhase};
 use sunrise_plugin_sdk::spatial::{BlockPos, Location};
 use sunrise_plugin_sdk::world::{ContainerWorld, MockWorld, World};
 use sunrise_worldedit::sdk_plugin::{PLUGIN_NAME, WorldEditPlugin, WorldEditSdkService};
@@ -288,7 +286,6 @@ impl ServerContext for BatchTestHost {
     }
 }
 
-
 impl CommandHost for BatchTestHost {
     fn commands_mut(&mut self) -> &mut CommandDispatcher {
         self.inner.host_mut().commands_mut()
@@ -373,13 +370,13 @@ fn adopts_batch_host_for_block_edits_and_revokes_on_disable() -> SdkResult<()> {
     let data_root = tempfile::tempdir().map_err(plugin_error)?;
 
     let mut host = BatchTestHost::new();
-    host.inner_mut().host_mut().server_mut().set_data_dir(data_root.path());
-    let mut mock = MockWorld::new(world.clone());
-    mock.load_chunk(sunrise_plugin_sdk::spatial::ChunkPos::new(0, 0));
     host.inner_mut()
         .host_mut()
         .server_mut()
-        .add_world(mock);
+        .set_data_dir(data_root.path());
+    let mut mock = MockWorld::new(world.clone());
+    mock.load_chunk(sunrise_plugin_sdk::spatial::ChunkPos::new(0, 0));
+    host.inner_mut().host_mut().server_mut().add_world(mock);
     host.inner_mut()
         .host_mut()
         .server_mut()
@@ -391,9 +388,7 @@ fn adopts_batch_host_for_block_edits_and_revokes_on_disable() -> SdkResult<()> {
     assert_eq!(enabled, vec![PLUGIN_NAME]);
     assert_eq!(manager.state(PLUGIN_NAME), Some(&PluginState::Enabled));
 
-    let service = host
-        .services()
-        .require::<WorldEditSdkService>()?;
+    let service = host.services().require::<WorldEditSdkService>()?;
     assert_eq!(service.storage_root(), data_root.path().join(PLUGIN_NAME));
 
     let actor = CommandActor::player(PlayerRef::new(player, "Steve"), Some(spawn));
@@ -402,7 +397,10 @@ fn adopts_batch_host_for_block_edits_and_revokes_on_disable() -> SdkResult<()> {
     let (result, messages) = dispatch(&mut host, &actor, "/we pos2 1 64 1");
     assert!(matches!(result, Ok(CommandResult::Ok(_))), "{messages:?}");
     let (result, messages) = dispatch(&mut host, &actor, "/we set stone");
-    assert!(matches!(result, Ok(CommandResult::Ok(_))), "{result:?} {messages:?}");
+    assert!(
+        matches!(result, Ok(CommandResult::Ok(_))),
+        "{result:?} {messages:?}"
+    );
 
     assert!(host.opens > 0, "block edit must open a BatchHost batch");
     assert!(host.flushes > 0, "block edit must flush its batch");
@@ -414,7 +412,10 @@ fn adopts_batch_host_for_block_edits_and_revokes_on_disable() -> SdkResult<()> {
 
     manager.disable_plugin(PLUGIN_NAME, &mut host)?;
     assert_eq!(manager.state(PLUGIN_NAME), Some(&PluginState::Disabled));
-    assert!(host.revokes > 0, "on_disable must revoke the stored batch owner");
+    assert!(
+        host.revokes > 0,
+        "on_disable must revoke the stored batch owner"
+    );
     assert!(host.folia_handle().is_empty());
     assert!(host.services().is_empty());
     Ok(())
@@ -447,11 +448,19 @@ fn falls_back_without_batch_host_and_cleans_up_on_disable() -> SdkResult<()> {
     let (result, messages) = dispatch(&mut host, &actor, "/we pos2 1 64 1");
     assert!(matches!(result, Ok(CommandResult::Ok(_))), "{messages:?}");
     let (result, messages) = dispatch(&mut host, &actor, "/we set stone");
-    assert!(matches!(result, Ok(CommandResult::Ok(_))), "{result:?} {messages:?}");
+    assert!(
+        matches!(result, Ok(CommandResult::Ok(_))),
+        "{result:?} {messages:?}"
+    );
 
     let mut key = None;
     host.with_world(&world, &mut |w| {
-        key = Some(w.get_block(BlockPos::new(0, 64, 0)).material.key().to_string());
+        key = Some(
+            w.get_block(BlockPos::new(0, 64, 0))
+                .material
+                .key()
+                .to_string(),
+        );
     });
     assert!(
         key.as_deref().is_some_and(|key| key.contains("stone")),
