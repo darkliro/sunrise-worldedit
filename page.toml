@@ -23,7 +23,7 @@ Clean-room WorldEdit 7.4-compatible editing engine for Sunrise servers with zero
 - Permissions for the command surface
 """
 authors = ["darkliro"]
-license = "MIT"
+license = "PolyForm-Shield-1.0.0"
 homepage = "https://github.com/darkliro/sunrise-worldedit"
 issues = "https://github.com/darkliro/sunrise-worldedit/issues"
 icon = "icon.png"
