@@ -80,13 +80,23 @@ impl CommandContext<'_> {
         self.service.limit.or(self.service.config.max_volume)
     }
 
-    /// Refuse a selection larger than the effective limit.
+    /// Refuse a selection larger than the effective limit or one the host
+    /// protection seam denies.
     pub fn check_volume(&self, selection: &CuboidSelection) -> Result<()> {
         if let Some(limit) = self.effective_limit() {
             let volume = selection.volume();
             if volume > limit {
                 return Err(WorldEditError::LimitExceeded { volume, limit });
             }
+        }
+        if !selection.world_id.is_empty()
+            && !self
+                .world
+                .can_edit_region(self.player, selection.min(), selection.max())
+        {
+            return Err(WorldEditError::PermissionDenied(
+                "sunrise.worldedit.protection".to_owned(),
+            ));
         }
         Ok(())
     }

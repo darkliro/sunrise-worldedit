@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::command::registry::is_known_permission;
 use crate::error::{Result, WorldEditError};
+use crate::storage::atomic_write;
 use crate::world::{PermissionCheck, PlatformCapabilities};
 
 const DEFAULT_SNAPSHOT_LIMIT: usize = 64;
@@ -159,9 +160,7 @@ impl WorldEditConfig {
         }
         let text = toml::to_string_pretty(self)
             .map_err(|error| WorldEditError::Parse(error.to_string()))?;
-        let tmp = path.with_extension("toml.tmp");
-        fs::write(&tmp, text)?;
-        fs::rename(&tmp, path)?;
+        atomic_write(path, text.as_bytes())?;
         Ok(())
     }
 

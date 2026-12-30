@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use sunrise_core::nbt::{JavaString, Limits, NamedTag, read_named, write_named};
 
 use crate::error::{Result, WorldEditError};
+use crate::storage::{atomic_write, confined_read_path, confined_write_path};
 use crate::types::{BlockChange, CuboidSelection, Nbt, SelectionShape, StoredBlock, WorldId};
 use crate::world::{ChunkReadiness, WorldEditWorld, chunk_of, chunks_of};
 
@@ -350,7 +351,6 @@ impl SnapshotStore {
         };
         let bytes = encode_payload(&payload)?;
 
-        fs::create_dir_all(&self.root)?;
         let mut index = self.read_index()?;
         let id = SnapshotId(
             index
@@ -375,10 +375,9 @@ impl SnapshotStore {
             slot,
         };
 
-        let path = self.snapshot_path(id);
-        let tmp = self.root.join(format!("{}.snapshot.tmp", id.0));
-        fs::write(&tmp, &bytes)?;
-        fs::rename(&tmp, &path)?;
+        let path = confined_write_path(&self.root, &PathBuf::from(format!("{}.snapshot", id.0)))
+            .map_err(|error| WorldEditError::Io(error.to_string()))?;
+        atomic_write(&path, &bytes)?;
 
         index.snapshots.push(meta.clone());
         index.snapshots.sort_by_key(|snapshot| snapshot.id);
@@ -405,7 +404,8 @@ impl SnapshotStore {
             .find(|snapshot| snapshot.id == id)
             .cloned()
             .ok_or_else(|| WorldEditError::NotFound(format!("snapshot {id}")))?;
-        let path = self.snapshot_path(id);
+        let path = confined_read_path(&self.root, &PathBuf::from(format!("{}.snapshot", id.0)))
+            .map_err(|error| WorldEditError::Io(error.to_string()))?;
         let bytes = fs::read(&path).map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
                 WorldEditError::NotFound(format!("snapshot {id}"))
@@ -660,7 +660,9 @@ impl SnapshotStore {
     }
 
     fn read_index(&self) -> Result<IndexFile> {
-        match fs::read(self.index_path()) {
+        let path = confined_read_path(&self.root, Path::new(INDEX_FILE))
+            .map_err(|error| WorldEditError::Io(error.to_string()))?;
+        match fs::read(path) {
             Ok(bytes) => {
                 let text = String::from_utf8(bytes).map_err(|error| {
                     WorldEditError::Parse(format!("snapshot index is not UTF-8: {error}"))
@@ -687,11 +689,9 @@ impl SnapshotStore {
         let text = toml::to_string_pretty(&index).map_err(|error| {
             WorldEditError::Io(format!("cannot encode snapshot index: {error}"))
         })?;
-        fs::create_dir_all(&self.root)?;
-        let path = self.index_path();
-        let tmp = self.root.join(format!("{INDEX_FILE}.tmp"));
-        fs::write(&tmp, text)?;
-        fs::rename(&tmp, &path)?;
+        let path = confined_write_path(&self.root, Path::new(INDEX_FILE))
+            .map_err(|error| WorldEditError::Io(error.to_string()))?;
+        atomic_write(&path, text.as_bytes())?;
         Ok(())
     }
 }

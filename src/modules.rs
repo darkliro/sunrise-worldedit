@@ -13,6 +13,7 @@ use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 use glam::IVec3;
 
 use crate::error::{Result, WorldEditError};
+use crate::storage::{atomic_write, confined_read_path, confined_write_path, ensure_data_dir};
 use crate::types::{ModularBlock, Nbt};
 use crate::world::{WorldEditWorld, chunk_of};
 
@@ -117,6 +118,12 @@ impl ModuleLibrary {
     }
 
     fn load_path(&self, name: &str, path: &Path, schematic: bool) -> Result<Arc<ModularBlock>> {
+        let file_name = path
+            .file_name()
+            .ok_or_else(|| WorldEditError::Parse(format!("invalid module name `{name}`")))?;
+        let confined = confined_read_path(&self.root, Path::new(file_name))
+            .map_err(|error| WorldEditError::Io(error.to_string()))?;
+        let path = confined.as_path();
         let meta = fs::metadata(path).map_err(|error| match error.kind() {
             std::io::ErrorKind::NotFound => WorldEditError::NotFound(name.to_owned()),
             _ => WorldEditError::Io(error.to_string()),
@@ -170,6 +177,7 @@ impl ModuleLibrary {
     }
 
     pub fn list(&self) -> Result<Vec<String>> {
+        ensure_data_dir(&self.root).map_err(|error| WorldEditError::Io(error.to_string()))?;
         let read = match fs::read_dir(&self.root) {
             Ok(read) => read,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -196,11 +204,9 @@ impl ModuleLibrary {
     pub fn save(&self, module: &ModularBlock) -> Result<PathBuf> {
         sanitize_name(&module.name)?;
         let bytes = encode_module(module)?;
-        fs::create_dir_all(&self.root)?;
-        let path = self.module_path(&module.name);
-        let tmp = self.root.join(format!("{}.bin.tmp", module.name));
-        fs::write(&tmp, &bytes)?;
-        fs::rename(&tmp, &path)?;
+        let path = confined_write_path(&self.root, &PathBuf::from(format!("{}.bin", module.name)))
+            .map_err(|error| WorldEditError::Io(error.to_string()))?;
+        atomic_write(&path, &bytes)?;
         self.cache_saved(module, &path, bytes.len() as u64);
         Ok(path)
     }
@@ -209,11 +215,9 @@ impl ModuleLibrary {
     pub fn save_compressed(&self, module: &ModularBlock) -> Result<PathBuf> {
         sanitize_name(&module.name)?;
         let bytes = encode_module_compressed(module)?;
-        fs::create_dir_all(&self.root)?;
-        let path = self.module_path(&module.name);
-        let tmp = self.root.join(format!("{}.bin.tmp", module.name));
-        fs::write(&tmp, &bytes)?;
-        fs::rename(&tmp, &path)?;
+        let path = confined_write_path(&self.root, &PathBuf::from(format!("{}.bin", module.name)))
+            .map_err(|error| WorldEditError::Io(error.to_string()))?;
+        atomic_write(&path, &bytes)?;
         self.cache_saved(module, &path, bytes.len() as u64);
         Ok(path)
     }
@@ -222,11 +226,12 @@ impl ModuleLibrary {
     pub fn save_schematic(&self, module: &ModularBlock, data_version: i32) -> Result<PathBuf> {
         sanitize_name(&module.name)?;
         let bytes = crate::schematic::save_schematic(module, data_version)?;
-        fs::create_dir_all(&self.root)?;
-        let path = self.schematic_path(&module.name);
-        let tmp = self.root.join(format!("{}.schem.tmp", module.name));
-        fs::write(&tmp, &bytes)?;
-        fs::rename(&tmp, &path)?;
+        let path = confined_write_path(
+            &self.root,
+            &PathBuf::from(format!("{}.schem", sanitize_path_component(&module.name))),
+        )
+        .map_err(|error| WorldEditError::Io(error.to_string()))?;
+        atomic_write(&path, &bytes)?;
         self.cache_saved(module, &path, bytes.len() as u64);
         Ok(path)
     }
@@ -469,9 +474,7 @@ pub fn decode_module(bytes: &[u8]) -> Result<ModularBlock> {
 pub fn encode_to_file(module: &ModularBlock, path: impl AsRef<Path>) -> Result<()> {
     let path = path.as_ref();
     let bytes = encode_module(module)?;
-    let tmp = path.with_extension("bin.tmp");
-    fs::write(&tmp, bytes)?;
-    fs::rename(&tmp, path)?;
+    atomic_write(path, &bytes)?;
     Ok(())
 }
 

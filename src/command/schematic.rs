@@ -12,6 +12,7 @@ use crate::schematic::{
     SchematicFormat, load_schematic as decode_schematic_auto, read_schematic_with_format,
     write_schematic,
 };
+use crate::storage::{atomic_write, confined_read_path, confined_write_path};
 use crate::types::Clipboard;
 
 use super::completion::{SCHEM_SUBCOMMANDS, finish, push_prefix};
@@ -19,6 +20,23 @@ use super::context::{CommandContext, CompletionContext};
 use super::registry::CommandSpec;
 
 const LIST_PAGE_SIZE: usize = 10;
+
+fn validate_schematic_name(name: &str) -> Result<()> {
+    if name.is_empty()
+        || name.contains('/')
+        || name.contains('\\')
+        || name.contains("..")
+        || name == "."
+        || !name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+    {
+        return Err(WorldEditError::Parse(format!(
+            "invalid schematic name `{name}`"
+        )));
+    }
+    Ok(())
+}
 
 pub static COMMANDS: &[CommandSpec] = &[CommandSpec::new(
     "//schem",
@@ -79,6 +97,9 @@ fn resolve_load_path(
     name: &str,
     format: Option<SchematicFormat>,
 ) -> Option<PathBuf> {
+    if validate_schematic_name(name).is_err() {
+        return None;
+    }
     let root = ctx.service.modules.root();
     let mut candidates = Vec::new();
     if let Some(fmt) = format {
@@ -107,6 +128,7 @@ fn schem_save(ctx: &mut CommandContext<'_>, rest: &[String]) -> Result<()> {
         return Err(WorldEditError::Usage(usage.to_owned()));
     }
     let name = positional[0];
+    validate_schematic_name(name)?;
     let requested = match positional.get(1) {
         Some(raw) => parse_format_arg(raw)?,
         None => RequestedFormat::Schematic(SchematicFormat::SpongeV3),
@@ -126,11 +148,11 @@ fn schem_save(ctx: &mut CommandContext<'_>, rest: &[String]) -> Result<()> {
 
     let path = match requested {
         RequestedFormat::Schematic(format) => {
-            let target = ctx
-                .service
-                .modules
-                .root()
-                .join(format!("{name}.{}", format.extension()));
+            let target = confined_write_path(
+                ctx.service.modules.root(),
+                &PathBuf::from(format!("{name}.{}", format.extension())),
+            )
+            .map_err(|error| WorldEditError::Io(error.to_string()))?;
             if target.exists() && !overwrite {
                 return Err(WorldEditError::Usage(format!(
                     "schematic '{name}' already exists; pass -f to overwrite"
@@ -142,11 +164,8 @@ fn schem_save(ctx: &mut CommandContext<'_>, rest: &[String]) -> Result<()> {
                     .save_schematic(&block, ctx.world.data_version())?
             } else {
                 let bytes = write_schematic(&block, format, ctx.world.data_version())?;
-                if let Some(parent) = target.parent() {
-                    fs::create_dir_all(parent)
-                        .map_err(|error| WorldEditError::Io(error.to_string()))?;
-                }
-                fs::write(&target, bytes).map_err(|error| WorldEditError::Io(error.to_string()))?;
+                atomic_write(&target, &bytes)
+                    .map_err(|error| WorldEditError::Io(error.to_string()))?;
                 target
             }
         }
@@ -156,7 +175,11 @@ fn schem_save(ctx: &mut CommandContext<'_>, rest: &[String]) -> Result<()> {
                 ModuleFormat::CompressedPostcard => "swez",
                 ModuleFormat::SchematicV3 => "schem",
             };
-            let target = ctx.service.modules.root().join(format!("{name}.{ext}"));
+            let target = confined_write_path(
+                ctx.service.modules.root(),
+                &PathBuf::from(format!("{name}.{ext}")),
+            )
+            .map_err(|error| WorldEditError::Io(error.to_string()))?;
             if target.exists() && !overwrite {
                 return Err(WorldEditError::Usage(format!(
                     "schematic '{name}' already exists; pass -f to overwrite"
@@ -175,6 +198,7 @@ fn schem_load(ctx: &mut CommandContext<'_>, rest: &[String]) -> Result<()> {
         return Err(WorldEditError::Usage(usage.to_owned()));
     }
     let name = &rest[0];
+    validate_schematic_name(name)?;
     let requested = match rest.get(1) {
         Some(raw) => Some(parse_format_arg(raw)?),
         None => None,
@@ -321,17 +345,24 @@ fn schem(ctx: &mut CommandContext<'_>) -> Result<()> {
                     "//schem share <name> (or save the clipboard under a name first)".to_owned(),
                 ));
             }
-            let source = ctx.service.modules.schematic_path(&name);
+            validate_schematic_name(&name)?;
+            let source = confined_read_path(
+                ctx.service.modules.root(),
+                &PathBuf::from(format!("{name}.schem")),
+            )
+            .map_err(|error| WorldEditError::Io(error.to_string()))?;
             if !source.is_file() {
                 return Err(WorldEditError::NotFound(format!(
                     "schematic '{name}' (save it before sharing)"
                 )));
             }
-            let share_dir = ctx.service.modules.root().join("share");
-            fs::create_dir_all(&share_dir)
-                .map_err(|error| WorldEditError::Io(error.to_string()))?;
-            let target = share_dir.join(format!("{name}.schem"));
-            fs::copy(&source, &target).map_err(|error| WorldEditError::Io(error.to_string()))?;
+            let target = confined_write_path(
+                ctx.service.modules.root(),
+                &PathBuf::from("share").join(format!("{name}.schem")),
+            )
+            .map_err(|error| WorldEditError::Io(error.to_string()))?;
+            let bytes = fs::read(&source).map_err(|error| WorldEditError::Io(error.to_string()))?;
+            atomic_write(&target, &bytes).map_err(|error| WorldEditError::Io(error.to_string()))?;
             ctx.reply(format!(
                 "Shared schematic '{name}' to {} (local export; no upload service configured)",
                 target.display()
@@ -341,6 +372,7 @@ fn schem(ctx: &mut CommandContext<'_>) -> Result<()> {
             let name = rest
                 .first()
                 .ok_or_else(|| WorldEditError::Usage("//schem delete <name>".to_owned()))?;
+            validate_schematic_name(name)?;
             if ctx.service.modules.delete(name)? {
                 ctx.reply(format!("Deleted schematic '{name}'"));
             } else {

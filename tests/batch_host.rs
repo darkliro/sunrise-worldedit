@@ -389,7 +389,10 @@ fn adopts_batch_host_for_block_edits_and_revokes_on_disable() -> SdkResult<()> {
     assert_eq!(manager.state(PLUGIN_NAME), Some(&PluginState::Enabled));
 
     let service = host.services().require::<WorldEditSdkService>()?;
-    assert_eq!(service.storage_root(), data_root.path().join(PLUGIN_NAME));
+    assert_eq!(
+        service.storage_root(),
+        data_root.path().join(PLUGIN_NAME).join("modules")
+    );
 
     let actor = CommandActor::player(PlayerRef::new(player, "Steve"), Some(spawn));
     let (result, _) = dispatch(&mut host, &actor, "/pos1");

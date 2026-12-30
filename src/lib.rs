@@ -13,6 +13,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod storage;
+
 pub mod anvil_import;
 pub mod command;
 pub mod commands;

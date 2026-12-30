@@ -1,4 +1,4 @@
-//! `sunrise-plugin-sdk` 8.1.2 host binding for the WorldEdit engine.
+//! `sunrise-plugin-sdk` 8.2.0 host binding for the WorldEdit engine.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
@@ -24,12 +24,13 @@ use sunrise_plugin_sdk::spatial::{BlockPos, ChunkPos};
 use sunrise_plugin_sdk::world::{BlockState as SdkBlockState, World as SdkWorld, WorldUuid};
 
 use crate::commands::{Permit, WorldEditService};
+use crate::config::WorldEditConfig;
 use crate::error::WorldEditError;
 use crate::types::{
     BlockChange, BuiltinMaskContext, CuboidSelection, MaskContext, Nbt, ParsedState,
 };
 use crate::wand::{ClickButton, WandAction};
-use crate::world::{ParticleSink, WorldEditWorld};
+use crate::world::{ParticleSink, ProtectionCheck, WorldEditWorld};
 
 struct NoopParticles;
 
@@ -45,6 +46,7 @@ pub struct WorldEditSdkService {
     engine: Mutex<WorldEditService>,
     batch_owner: Mutex<Option<BatchOwner>>,
     world_uuids: Mutex<HashMap<String, WorldUuid>>,
+    protection: Mutex<Option<Arc<dyn ProtectionCheck>>>,
 }
 
 impl WorldEditSdkService {
@@ -53,7 +55,29 @@ impl WorldEditSdkService {
             engine: Mutex::new(WorldEditService::new(modules_root)),
             batch_owner: Mutex::new(None),
             world_uuids: Mutex::new(HashMap::new()),
+            protection: Mutex::new(None),
         }
+    }
+
+    /// Install the host protection adapter (WorldGuard, claims, or a test).
+    pub fn set_protection(&self, protection: Option<Arc<dyn ProtectionCheck>>) {
+        *self
+            .protection
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = protection;
+    }
+
+    fn protection(&self) -> Option<Arc<dyn ProtectionCheck>> {
+        self.protection
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Apply a loaded runtime configuration to the engine.
+    pub fn configure(&self, config: WorldEditConfig) {
+        let mut engine = self.lock();
+        engine.update_config(config);
     }
 
     fn lock(&self) -> MutexGuard<'_, WorldEditService> {
@@ -234,13 +258,21 @@ impl WorldEditSdkService {
             } else {
                 None
             };
+            let protection = self.protection();
             server.with_world(&id, &mut |world| {
                 let mut sink = NoopParticles;
                 if let Some(staged) = staged.as_mut() {
-                    let mut adapter = SdkStagedAdapter { world, staged };
+                    let mut adapter = SdkStagedAdapter {
+                        world,
+                        staged,
+                        protection: protection.clone(),
+                    };
                     let _ = engine.tick_world_reporting(tick, &mut adapter, &mut sink, |_, _| {});
                 } else {
-                    let mut adapter = SdkWorldAdapter { world };
+                    let mut adapter = SdkWorldAdapter {
+                        world,
+                        protection: protection.clone(),
+                    };
                     let _ = engine.tick_world_reporting(tick, &mut adapter, &mut sink, |_, _| {});
                 }
             });
@@ -281,7 +313,7 @@ fn player_key(player: PlayerId) -> String {
     player.to_string()
 }
 
-/// `sunrise-plugin-sdk` 8.1.2 descriptor for `sunrise-worldedit`.
+/// `sunrise-plugin-sdk` 8.2.0 descriptor for `sunrise-worldedit`.
 pub struct WorldEditPlugin {
     meta: PluginMeta,
     service: Arc<WorldEditSdkService>,
@@ -321,9 +353,16 @@ impl Plugin for WorldEditPlugin {
 
     fn on_enable(&mut self, ctx: &mut PluginContext<'_>) -> SdkResult<()> {
         let data_dir = ctx.data_dir();
-        self.service.relocate_storage(&data_dir).map_err(|error| {
+        let root = crate::storage::ensure_data_dir(&data_dir).map_err(|error| {
             SdkError::PluginError(format!("create data dir {}: {error}", data_dir.display()))
         })?;
+        let config_path = crate::storage::confined_read_path(&root, Path::new("config.toml"))
+            .map_err(|error| SdkError::PluginError(error.to_string()))?;
+        let mut config = WorldEditConfig::load(&config_path)
+            .map_err(|error| SdkError::PluginError(format!("load config: {error}")))?;
+        config.modules_dir = resolve_confined_dir(&root, &config.modules_dir)?;
+        config.snapshot_dir = resolve_confined_dir(&root, &config.snapshot_dir)?;
+        self.service.configure(config);
 
         ctx.register_service(Arc::clone(&self.service))?;
         if ctx.server().batch_host().is_some() {
@@ -359,6 +398,7 @@ impl Plugin for WorldEditPlugin {
             let _ = ctx.server().global_scheduler_mut().cancel(&owner, task);
         }
         self.service.release_batch_host(ctx.server());
+        self.service.set_protection(None);
         self.service.clear_world_uuids();
         self.service.shutdown();
         Ok(())
@@ -517,6 +557,7 @@ fn run(
     };
     let mut messages = Vec::new();
     let mut error = None;
+    let protection = service.protection();
     let handled = server.with_world(&world_id, &mut |world| {
         let mut engine = service.lock();
         if let Some(location) = &location {
@@ -531,10 +572,17 @@ fn run(
             engine.set_player_facing(&player, location.yaw);
         }
         let result = if let Some(staged) = staged.as_mut() {
-            let mut adapter = SdkStagedAdapter { world, staged };
+            let mut adapter = SdkStagedAdapter {
+                world,
+                staged,
+                protection: protection.clone(),
+            };
             engine.execute(&player, input, &permit, &mut adapter, &mut messages)
         } else {
-            let mut adapter = SdkWorldAdapter { world };
+            let mut adapter = SdkWorldAdapter {
+                world,
+                protection: protection.clone(),
+            };
             engine.execute(&player, input, &permit, &mut adapter, &mut messages)
         };
         if let Err(err) = result {
@@ -624,6 +672,7 @@ impl Permit for SnapshotPermit<'_> {
 
 struct SdkWorldAdapter<'a> {
     world: &'a mut dyn SdkWorld,
+    protection: Option<Arc<dyn ProtectionCheck>>,
 }
 
 impl MaskContext for SdkWorldAdapter<'_> {
@@ -664,6 +713,10 @@ impl WorldEditWorld for SdkWorldAdapter<'_> {
             .map_err(|err| WorldEditError::Io(err.to_string()))
     }
 
+    fn protection(&self) -> Option<&dyn ProtectionCheck> {
+        self.protection.as_deref()
+    }
+
     fn is_chunk_loaded(&self, chunk: (i32, i32)) -> bool {
         self.world.is_chunk_loaded(ChunkPos::new(chunk.0, chunk.1))
     }
@@ -672,6 +725,7 @@ impl WorldEditWorld for SdkWorldAdapter<'_> {
 struct SdkStagedAdapter<'a> {
     world: &'a mut dyn SdkWorld,
     staged: &'a mut HashMap<IVec3, SdkBlockState>,
+    protection: Option<Arc<dyn ProtectionCheck>>,
 }
 
 impl MaskContext for SdkStagedAdapter<'_> {
@@ -727,6 +781,10 @@ impl WorldEditWorld for SdkStagedAdapter<'_> {
         Ok(changes.len())
     }
 
+    fn protection(&self) -> Option<&dyn ProtectionCheck> {
+        self.protection.as_deref()
+    }
+
     fn is_chunk_loaded(&self, chunk: (i32, i32)) -> bool {
         self.world.is_chunk_loaded(ChunkPos::new(chunk.0, chunk.1))
     }
@@ -765,6 +823,26 @@ fn flush_batch(
     }
     host.flush_batch(owner, handle)?;
     Ok(())
+}
+
+fn resolve_confined_dir(root: &Path, configured: &Path) -> SdkResult<std::path::PathBuf> {
+    let relative = if configured.is_absolute() {
+        configured.strip_prefix(root).map_err(|_| {
+            SdkError::PluginError(format!(
+                "configured directory {} escapes the plugin data dir",
+                configured.display()
+            ))
+        })?
+    } else {
+        configured
+    };
+    if relative.as_os_str().is_empty() {
+        return Err(SdkError::PluginError(
+            "configured directory must not be the plugin data dir itself".to_owned(),
+        ));
+    }
+    crate::storage::confined_dir(root, relative)
+        .map_err(|error| SdkError::PluginError(format!("confine directory: {error}")))
 }
 
 fn resolve_world_uuid(host_uuid: Option<WorldUuid>, world_id: &WorldId) -> WorldUuid {

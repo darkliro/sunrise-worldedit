@@ -110,6 +110,20 @@ impl WorldEditService {
         }
     }
 
+    /// Replace the effective configuration at runtime (reload/enable).
+    pub fn update_config(&mut self, config: WorldEditConfig) {
+        self.engine = EditEngine::with_limit(config.budget_per_tick, config.max_volume);
+        self.engine.chunk_timeout_ticks =
+            config.chunk_load_timeout_ticks.clamp(1, u32::MAX as u64) as u32;
+        self.visuals.set_interval(config.particle_interval);
+        self.modules = ModuleLibrary::new(&config.modules_dir);
+        self.wand_item = config.wand_item.clone();
+        self.default_expand = config.default_expand;
+        self.limit = config.max_volume;
+        self.fast = config.fast;
+        self.config = config;
+    }
+
     /// Move module and schematic storage to `root`.
     pub fn set_modules_root(&mut self, root: impl AsRef<Path>) {
         let root = root.as_ref().to_path_buf();

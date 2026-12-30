@@ -1,6 +1,7 @@
 //! The boundary between the WorldEdit engine and a live server world.
 
 use std::collections::HashMap;
+use std::fmt;
 
 use glam::{IVec3, Vec3};
 
@@ -86,7 +87,7 @@ impl ChunkReadiness {
 /// A host-side protection/claim check applied before a block, entity or biome
 /// mutation. WorldEdit delegates this to WorldGuard; Sunrise hosts may leave it
 /// as the default (allow) or plug in a claim system.
-pub trait ProtectionCheck {
+pub trait ProtectionCheck: Send + Sync {
     fn can_edit(&self, _player: &str, _world: &str, _pos: IVec3) -> bool {
         true
     }
@@ -310,6 +311,18 @@ pub trait WorldEditWorld: MaskContext {
         None
     }
 
+    /// Whether `player` may edit `pos` under the host protection check.
+    fn can_edit(&self, player: &str, pos: IVec3) -> bool {
+        self.protection()
+            .is_none_or(|protection| protection.can_edit(player, self.world_id(), pos))
+    }
+
+    /// Whether `player` may edit every block in the inclusive box.
+    fn can_edit_region(&self, player: &str, min: IVec3, max: IVec3) -> bool {
+        self.protection()
+            .is_none_or(|protection| protection.can_edit_region(player, self.world_id(), min, max))
+    }
+
     /// Read a block and its NBT together.
     fn stored_block(&self, pos: IVec3) -> Option<StoredBlock> {
         Some(StoredBlock {
@@ -378,6 +391,20 @@ pub struct MemoryWorld {
     next_entity_id: u64,
     pub notified: Vec<IVec3>,
     pub chunk_notifications: Vec<(i32, i32)>,
+    protection: ProtectionHandle,
+}
+
+#[derive(Clone, Default)]
+struct ProtectionHandle(Option<std::sync::Arc<dyn ProtectionCheck>>);
+
+impl fmt::Debug for ProtectionHandle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(if self.0.is_some() {
+            "ProtectionHandle(installed)"
+        } else {
+            "ProtectionHandle(none)"
+        })
+    }
 }
 
 impl MemoryWorld {
@@ -391,7 +418,13 @@ impl MemoryWorld {
             next_entity_id: 1,
             notified: Vec::new(),
             chunk_notifications: Vec::new(),
+            protection: ProtectionHandle::default(),
         }
+    }
+
+    /// Install a protection check on this in-memory world.
+    pub fn set_protection(&mut self, protection: Box<dyn ProtectionCheck>) {
+        self.protection = ProtectionHandle(Some(std::sync::Arc::from(protection)));
     }
 
     /// Directly place a block without recording a notification.
@@ -456,6 +489,10 @@ impl MaskContext for MemoryWorld {}
 impl WorldEditWorld for MemoryWorld {
     fn world_id(&self) -> &str {
         &self.world_id
+    }
+
+    fn protection(&self) -> Option<&dyn ProtectionCheck> {
+        self.protection.0.as_deref()
     }
 
     fn block_state(&self, pos: IVec3) -> Option<String> {

@@ -71,7 +71,7 @@ fn worldedit_plugin_boots_serves_commands_and_tears_down() -> SdkResult<()> {
 
     let service = host.services().require::<WorldEditSdkService>()?;
 
-    let expected_root = data_root.path().join(PLUGIN_NAME);
+    let expected_root = data_root.path().join(PLUGIN_NAME).join("modules");
     assert_eq!(service.storage_root(), expected_root);
     assert!(expected_root.is_dir(), "data dir was not created");
     assert_ne!(
